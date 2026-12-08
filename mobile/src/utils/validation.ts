@@ -1,17 +1,22 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Same phone rule as the server: optional +, then 7–15 digits once spaces, dots, dashes and brackets are removed.
+const PHONE_PATTERN = /^\+?[0-9]{7,15}$/;
+const PHONE_SEPARATORS = /[\s().-]/g;
 
-/** Matches the Supabase Auth default minimum password length. */
+/** Matches the server's minimum password length. */
 export const MIN_PASSWORD_LENGTH = 6;
 const MIN_NAME_LENGTH = 2;
 
 export interface LoginValues {
-  email: string;
+  /** Email or mobile number. */
+  identifier: string;
   password: string;
 }
 
 export interface SignupValues {
   fullName: string;
-  email: string;
+  /** Email or mobile number. */
+  identifier: string;
   password: string;
   confirmPassword: string;
   acceptedTerms: boolean;
@@ -19,11 +24,13 @@ export interface SignupValues {
 
 type Errors<T> = Partial<Record<keyof T, string>>;
 
-export function validateEmail(email: string): string | undefined {
-  const value = email.trim();
-  if (!value) return 'Enter your email to continue.';
-  if (!EMAIL_PATTERN.test(value)) return "That email doesn't look right.";
-  return undefined;
+export function validateIdentifier(identifier: string): string | undefined {
+  const value = identifier.trim();
+  if (!value) return 'Enter your email or mobile number.';
+  if (value.includes('@')) {
+    return EMAIL_PATTERN.test(value) ? undefined : "That email doesn't look right.";
+  }
+  return PHONE_PATTERN.test(value.replace(PHONE_SEPARATORS, '')) ? undefined : "That mobile number doesn't look right.";
 }
 
 export function validatePassword(password: string): string | undefined {
@@ -35,14 +42,17 @@ export function validatePassword(password: string): string | undefined {
 }
 
 export function validateLogin(values: LoginValues): Errors<LoginValues> {
-  return { email: validateEmail(values.email), password: validatePassword(values.password) };
+  return {
+    identifier: validateIdentifier(values.identifier),
+    password: values.password ? undefined : 'Enter your password.',
+  };
 }
 
 export function validateSignup(values: SignupValues): Errors<SignupValues> {
   const name = values.fullName.trim();
   return {
     fullName: name.length < MIN_NAME_LENGTH ? 'Tell us your name.' : undefined,
-    email: validateEmail(values.email),
+    identifier: validateIdentifier(values.identifier),
     password: validatePassword(values.password),
     confirmPassword:
       values.confirmPassword !== values.password ? "Passwords don't match." : undefined,

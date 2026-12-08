@@ -11,25 +11,29 @@ import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { useIsSmallScreen } from '@/hooks/use-small-screen';
 import { useForm } from '@/hooks/use-form';
+import { logIn } from '@/services/auth-service';
+import { successFeedback } from '@/utils/vibration-feedback';
 import { validateLogin, type LoginValues } from '@/utils/validation';
 
-const INITIAL_VALUES: LoginValues = { email: '', password: '' };
+const INITIAL_VALUES: LoginValues = { identifier: '', password: '' };
 
 const FORGOT_PASSWORD_NOTICE = 'Password reset is coming soon.';
-
-// Replaced by the Supabase Auth call once the auth service is added.
-async function signIn(_values: LoginValues): Promise<void> {
-  throw new Error("Sign-in isn't connected yet. We're wiring up accounts next.");
-}
 
 export default function LoginScreen() {
   const compact = useIsSmallScreen();
   const passwordRef = useRef<TextInputInstance>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const handleLogin = async (values: LoginValues) => {
+    setNotice(null);
+    const user = await logIn(values);
+    successFeedback();
+    setNotice(`Welcome back, ${user.name}! You're logged in.`);
+  };
+
   const { values, errors, formError, isSubmitting, setField, submit } = useForm(
     INITIAL_VALUES,
     validateLogin,
-    signIn,
+    handleLogin,
   );
   const mascot = compact ? 62 : 80;
 
@@ -59,14 +63,14 @@ export default function LoginScreen() {
           icon={Mail}
           placeholder="Email or Mobile"
           compact={compact}
-          value={values.email}
-          onChangeText={setField('email')}
-          error={errors.email}
+          value={values.identifier}
+          onChangeText={setField('identifier')}
+          error={errors.identifier}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
+          autoComplete="username"
+          textContentType="username"
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}

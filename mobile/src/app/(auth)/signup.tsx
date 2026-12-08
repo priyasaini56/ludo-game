@@ -13,11 +13,13 @@ import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { useIsSmallScreen } from '@/hooks/use-small-screen';
 import { useForm } from '@/hooks/use-form';
+import { signUp } from '@/services/auth-service';
+import { successFeedback } from '@/utils/vibration-feedback';
 import { validateSignup, type SignupValues } from '@/utils/validation';
 
 const INITIAL_VALUES: SignupValues = {
   fullName: '',
-  email: '',
+  identifier: '',
   password: '',
   confirmPassword: '',
   acceptedTerms: false,
@@ -25,21 +27,23 @@ const INITIAL_VALUES: SignupValues = {
 
 const TERMS_NOTICE = 'The Terms & Privacy Policy page is coming soon.';
 
-// Replaced by the Supabase Auth sign-up call once the auth service is added.
-async function signUp(_values: SignupValues): Promise<void> {
-  throw new Error("Sign-up isn't connected yet. We're wiring up accounts next.");
-}
-
 export default function SignupScreen() {
   const compact = useIsSmallScreen();
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const handleSignup = async (values: SignupValues) => {
+    setNotice(null);
+    const user = await signUp(values);
+    successFeedback();
+    setNotice(`Welcome to Ludo Arena, ${user.name}! Your account is ready.`);
+  };
+
   const { values, errors, formError, isSubmitting, setField, submit } = useForm(
     INITIAL_VALUES,
     validateSignup,
-    signUp,
+    handleSignup,
   );
   const mascot = compact ? 62 : 70;
 
@@ -88,14 +92,14 @@ export default function SignupScreen() {
           placeholder="Email or Mobile"
           appearance="light"
           compact
-          value={values.email}
-          onChangeText={setField('email')}
-          error={errors.email}
+          value={values.identifier}
+          onChangeText={setField('identifier')}
+          error={errors.identifier}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="email"
-          textContentType="emailAddress"
+          autoComplete="username"
+          textContentType="username"
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
