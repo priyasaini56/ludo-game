@@ -1,180 +1,212 @@
 import { View } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { Castle } from '@/components/scene/castle';
-import { Cloud } from '@/components/scene/cloud';
-import { Sparkle } from '@/components/scene/sparkle';
-import { SoftGlow } from '@/components/ui/soft-glow';
-import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
-import { cn } from '@/utils/class-names';
+import { useThemeColors } from '@/hooks/use-theme-color';
 
-export type SceneVariant = 'sky' | 'royal';
+const VIEW_WIDTH = 400;
+const VIEW_HEIGHT = 860;
 
-interface CastlePlacement {
-  className: string;
-  width: number;
-  far: boolean;
-}
+/** Where the hall's floor starts, in view-box units. */
+const FLOOR_Y = 640;
+/** Vanishing point of the floor tiles. */
+const VANISH = { x: 200, y: 520 } as const;
+const FLOOR_RAYS = [-260, -150, -60, 20, 100, 180, 260, 340, 460, 660] as const;
 
-interface SceneTheme {
-  background: string;
-  castleWall: ColorToken;
-  castleWallFar: ColorToken;
-  roof: ColorToken;
-  hill: ColorToken;
-  hillDark: ColorToken;
-  glow: ColorToken;
-  cloudOpacity: number;
-  castles: readonly CastlePlacement[];
-  /** Green ridge with trees that the castles stand on. */
-  ridge: boolean;
-}
-
-const SCENES: Record<SceneVariant, SceneTheme> = {
-  sky: {
-    background: 'bg-gradient-sky',
-    castleWall: '--color-castle-sky',
-    castleWallFar: '--color-castle-sky-far',
-    roof: '--color-roof',
-    hill: '--color-hill',
-    hillDark: '--color-hill-dark',
-    glow: '--color-white',
-    cloudOpacity: 1,
-    castles: [
-      { className: 'top-[17%] -left-12', width: 150, far: true },
-      { className: 'top-[24%] left-8', width: 104, far: false },
-      { className: 'top-[15%] -right-14', width: 164, far: true },
-      { className: 'top-[25%] right-6', width: 96, far: false },
-    ],
-    ridge: true,
-  },
-  royal: {
-    background: 'bg-gradient-royal',
-    castleWall: '--color-castle',
-    castleWallFar: '--color-castle-far',
-    roof: '--color-roof-royal',
-    hill: '--color-hill-royal',
-    hillDark: '--color-hill-royal-dark',
-    glow: '--color-royal-glow',
-    cloudOpacity: 0.22,
-    castles: [
-      { className: 'top-[16%] -left-8', width: 92, far: true },
-      { className: 'top-[20%] left-10', width: 70, far: false },
-      { className: 'top-[14%] -right-6', width: 104, far: true },
-      { className: 'top-[21%] right-12', width: 64, far: false },
-    ],
-    ridge: false,
-  },
-};
-
-const BACK_HILL = 'M0 70 C60 30 120 40 180 60 C240 80 300 30 400 50 V160 H0 Z';
-const FRONT_HILL = 'M0 100 C80 70 140 90 220 96 C300 102 340 76 400 84 V160 H0 Z';
-const RIDGE = 'M0 40 C70 10 130 30 200 22 C270 14 330 34 400 18 V200 H0 Z';
-const TREES = [18, 70, 128, 268, 330, 384] as const;
-const WINDING_PATH =
-  'M190 52 C160 84 250 104 196 140 C160 166 186 186 172 200 H236 C246 182 222 166 246 140 C290 100 210 82 214 52 Z';
-const FLOWERS = [
-  [40, 110], [92, 150], [58, 182], [140, 96], [300, 104], [350, 150], [270, 176], [326, 88], [22, 160], [384, 186],
+/** Gold dust drifting in the hall: [x, y, radius, opacity]. */
+const DUST = [
+  [52, 300, 1.6, 0.7], [118, 210, 1.2, 0.5], [160, 120, 1.8, 0.6], [240, 150, 1.3, 0.55], [292, 236, 1.7, 0.7],
+  [350, 330, 1.2, 0.5], [70, 470, 1.4, 0.45], [330, 500, 1.6, 0.55], [140, 560, 1.1, 0.4], [270, 600, 1.3, 0.45],
+  [30, 640, 1.8, 0.5], [372, 700, 1.4, 0.5], [212, 72, 1.2, 0.6], [96, 390, 1, 0.5], [312, 410, 1.1, 0.5],
 ] as const;
 
-function Hills({ hill, hillDark }: { hill: ColorToken; hillDark: ColorToken }) {
-  const [back, front] = useThemeColors([hillDark, hill]);
+/** Big soft light orbs (bokeh): [x, y, radius]. */
+const BOKEH = [
+  [70, 250, 26], [336, 280, 22], [120, 600, 30], [300, 640, 34], [210, 360, 18],
+] as const;
+
+interface Palette {
+  pillarLight: string;
+  pillar: string;
+  pillarDark: string;
+  gold: string;
+  goldLight: string;
+  goldDark: string;
+  goldDeep: string;
+  goldPale: string;
+  burgundyLight: string;
+  burgundy: string;
+  burgundyDark: string;
+}
+
+/** Fluted stone column with a gold-trimmed capital and base. */
+function Pillar({ x, width, top, bottom, colors }: { x: number; width: number; top: number; bottom: number; colors: Palette }) {
+  const flutes = [0.25, 0.5, 0.75];
   return (
-    <Svg width="100%" height={160} viewBox="0 0 400 160" preserveAspectRatio="none">
-      <Path d={BACK_HILL} fill={back} />
-      <Path d={FRONT_HILL} fill={front} />
-    </Svg>
+    <G>
+      <Rect x={x} y={top} width={width} height={bottom - top} fill="url(#palace-pillar)" />
+      {flutes.map((f) => (
+        <Line key={f} x1={x + width * f} y1={top + 18} x2={x + width * f} y2={bottom - 16} stroke={colors.pillarDark} strokeWidth={1.4} opacity={0.7} />
+      ))}
+      <Rect x={x - 6} y={top - 4} width={width + 12} height={14} rx={2} fill={colors.pillarLight} />
+      <Rect x={x - 6} y={top + 8} width={width + 12} height={2.5} fill={colors.goldDark} />
+      <Rect x={x - 3} y={top - 12} width={width + 6} height={9} rx={2} fill={colors.pillar} />
+      <Rect x={x - 6} y={bottom - 6} width={width + 12} height={12} rx={2} fill={colors.pillarLight} />
+      <Rect x={x - 6} y={bottom - 8} width={width + 12} height={2} fill={colors.goldDark} />
+    </G>
   );
 }
 
-/** Rolling green ridge dotted with round trees, the ground for the sky scene's castles. */
-function Ridge() {
-  const [hill, hillDark, leaf, leafDark, trunk, dirt, flower, flowerCenter] = useThemeColors([
-    '--color-hill',
-    '--color-hill-dark',
-    '--color-leaf',
-    '--color-leaf-dark',
-    '--color-board-side',
-    '--color-dirt',
-    '--color-flower',
-    '--color-flower-center',
-  ]);
+/** Long burgundy banner with gold trim, fringe and crown emblem, hanging from a gold rod at `top`. */
+function CrownBanner({ cx, top, colors }: { cx: number; top: number; colors: Palette }) {
+  const w = 56;
+  const h = 168;
+  const x = cx - w / 2;
+  const tail = `M${x} ${top + 8} H${x + w} V${top + h} L${cx} ${top + h - 22} L${x} ${top + h} Z`;
+  const trim = `M${x + 5} ${top + 14} H${x + w - 5} V${top + h - 10} L${cx} ${top + h - 29} L${x + 5} ${top + h - 10} Z`;
+  const crownY = top + 66;
+
   return (
-    <Svg width="100%" height={200} viewBox="0 0 400 200" preserveAspectRatio="none">
-      <Path d={RIDGE} fill={hillDark} />
-      <Path d="M0 60 C90 36 160 54 240 46 C310 40 360 56 400 44 V200 H0 Z" fill={hill} />
-      <Path d={WINDING_PATH} fill={dirt} />
-      {FLOWERS.map(([x, y]) => (
-        <G key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
-          {[0, 72, 144, 216, 288].map((angle) => (
-            <Circle
-              key={angle}
-              cx={3.2 * Math.cos((angle * Math.PI) / 180)}
-              cy={3.2 * Math.sin((angle * Math.PI) / 180)}
-              r={2.6}
-              fill={flower}
-            />
-          ))}
-          <Circle r={1.8} fill={flowerCenter} />
-        </G>
-      ))}
-      {TREES.map((x, index) => {
-        const y = 34 + (index % 3) * 6;
-        return (
-          <G key={x} transform={`translate(${x} ${y})`}>
-            <Rect x={-2.5} y={8} width={5} height={14} fill={trunk} />
-            <Circle cx={0} cy={4} r={13} fill={leafDark} />
-            <Circle cx={-6} cy={0} r={8} fill={leaf} />
-            <Circle cx={5} cy={-3} r={7} fill={leaf} />
-          </G>
-        );
-      })}
-    </Svg>
+    <G>
+      <Path d={tail} fill="url(#palace-banner)" stroke={colors.goldDark} strokeWidth={1.6} strokeLinejoin="round" />
+      <Path d={trim} fill="none" stroke={colors.gold} strokeWidth={1.2} opacity={0.85} />
+      <Polygon
+        points={`${cx - 15},${crownY + 16} ${cx - 18},${crownY - 6} ${cx - 8},${crownY + 3} ${cx},${crownY - 12} ${cx + 8},${crownY + 3} ${cx + 18},${crownY - 6} ${cx + 15},${crownY + 16}`}
+        fill="url(#palace-gold)"
+        stroke={colors.goldDeep}
+        strokeWidth={1}
+        strokeLinejoin="round"
+      />
+      <Rect x={cx - 15} y={crownY + 16} width={30} height={4} rx={1} fill={colors.goldDark} />
+      <Circle cx={cx} cy={crownY - 12} r={2.2} fill={colors.goldPale} />
+      <Circle cx={cx - 18} cy={crownY - 6} r={1.8} fill={colors.goldPale} />
+      <Circle cx={cx + 18} cy={crownY - 6} r={1.8} fill={colors.goldPale} />
+      <Path d={`M${cx - 12} ${crownY + 34} H${cx + 12}`} stroke={colors.gold} strokeWidth={1} opacity={0.7} />
+      <Rect x={x - 8} y={top} width={w + 16} height={8} rx={4} fill="url(#palace-gold)" stroke={colors.goldDeep} strokeWidth={1} />
+      <Circle cx={x - 8} cy={top + 4} r={5} fill={colors.gold} stroke={colors.goldDeep} strokeWidth={1} />
+      <Circle cx={x + w + 8} cy={top + 4} r={5} fill={colors.gold} stroke={colors.goldDeep} strokeWidth={1} />
+    </G>
   );
 }
 
 export interface SceneBackgroundProps {
-  variant: SceneVariant;
+  /** Top of the hanging banners as a fraction of the screen height; omit to hide them. */
+  bannerTop?: number;
 }
 
-/** Storybook backdrop: gradient sky, drifting clouds, castles on the horizon and rolling hills. */
-export function SceneBackground({ variant }: SceneBackgroundProps) {
-  const scene = SCENES[variant];
+/** Royal palace hall at night: glowing central archway, fluted pillars, burgundy crown banners, gold dust and a polished floor. */
+export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
+  const [
+    glow, light, mid, night, deep,
+    pillarLight, pillar, pillarDark,
+    goldPale, goldLight, gold, goldDark, goldDeep,
+    burgundyLight, burgundy, burgundyDark, black,
+  ] = useThemeColors([
+    '--color-night-glow', '--color-night-light', '--color-night-mid', '--color-night', '--color-night-deep',
+    '--color-pillar-light', '--color-pillar', '--color-pillar-dark',
+    '--color-gold-pale', '--color-gold-light', '--color-gold', '--color-gold-dark', '--color-gold-deep',
+    '--color-burgundy-light', '--color-burgundy', '--color-burgundy-dark', '--color-black',
+  ]);
+  const colors: Palette = { pillarLight, pillar, pillarDark, gold, goldLight, goldDark, goldDeep, goldPale, burgundyLight, burgundy, burgundyDark };
+  const bannerY = bannerTop === undefined ? undefined : bannerTop * VIEW_HEIGHT;
+  const archPath = 'M84 640 V270 C84 150 140 86 200 86 C260 86 316 150 316 270 V640';
 
   return (
-    <View pointerEvents="none" className={cn('absolute inset-0 overflow-hidden', scene.background)}>
-      <SoftGlow id={`scene-glow-${variant}`} color={scene.glow} size={420} intensity={0.45} drift={0} className="absolute -top-36 self-center" />
+    <View pointerEvents="none" className="absolute inset-0 overflow-hidden bg-night-deep">
+      <Svg width="100%" height="100%" viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`} preserveAspectRatio="xMidYMid slice">
+        <Defs>
+          <LinearGradient id="palace-sky" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={light} />
+            <Stop offset="0.35" stopColor={mid} />
+            <Stop offset="0.72" stopColor={night} />
+            <Stop offset="1" stopColor={deep} />
+          </LinearGradient>
+          <RadialGradient id="palace-arch-glow" cx="50%" cy="38%" r="60%">
+            <Stop offset="0" stopColor={goldLight} stopOpacity={0.42} />
+            <Stop offset="0.35" stopColor={gold} stopOpacity={0.16} />
+            <Stop offset="1" stopColor={glow} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="palace-floor-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={gold} stopOpacity={0.3} />
+            <Stop offset="1" stopColor={gold} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="palace-bokeh" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={goldLight} stopOpacity={0.22} />
+            <Stop offset="1" stopColor={goldLight} stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id="palace-vignette" cx="50%" cy="45%" r="75%">
+            <Stop offset="0.55" stopColor={black} stopOpacity={0} />
+            <Stop offset="1" stopColor={black} stopOpacity={0.7} />
+          </RadialGradient>
+          <LinearGradient id="palace-pillar" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={pillarDark} />
+            <Stop offset="0.45" stopColor={pillarLight} />
+            <Stop offset="1" stopColor={pillarDark} />
+          </LinearGradient>
+          <LinearGradient id="palace-banner" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={burgundyDark} />
+            <Stop offset="0.5" stopColor={burgundyLight} />
+            <Stop offset="1" stopColor={burgundyDark} />
+          </LinearGradient>
+          <LinearGradient id="palace-gold" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={goldPale} />
+            <Stop offset="0.5" stopColor={gold} />
+            <Stop offset="1" stopColor={goldDark} />
+          </LinearGradient>
+          <LinearGradient id="palace-floor" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={mid} />
+            <Stop offset="1" stopColor={deep} />
+          </LinearGradient>
+        </Defs>
 
-      <Cloud width={130} drift={26} opacity={scene.cloudOpacity} className="absolute top-[6%] -left-6" />
-      <Cloud width={96} drift={34} delay={1500} opacity={scene.cloudOpacity} className="absolute top-[12%] right-2" />
-      <Cloud width={80} drift={20} delay={800} opacity={scene.cloudOpacity} className="absolute top-[30%] left-[38%]" />
+        <Rect width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#palace-sky)" />
 
-      {scene.castles.map(({ className, width, far }) => (
-        <View key={className} className={cn('absolute', className)}>
-          <Castle
-            width={width}
-            wall={far ? scene.castleWallFar : scene.castleWall}
-            roof={scene.roof}
-            opacity={far ? 0.85 : 1}
-          />
-        </View>
-      ))}
+        {/* Side archways, deeper in the hall. */}
+        <Path d="M-60 640 V300 C-60 220 -20 180 30 180 C60 180 84 210 84 250 V640 Z" fill={pillarDark} opacity={0.75} />
+        <Path d="M460 640 V300 C460 220 420 180 370 180 C340 180 316 210 316 250 V640 Z" fill={pillarDark} opacity={0.75} />
 
-      {scene.ridge && (
-        <View className="absolute inset-x-0 top-[36%] bottom-0">
-          <Ridge />
-          <View className="flex-1 bg-hill" />
-        </View>
-      )}
+        {/* Central archway, lit from within. */}
+        <Path d={`${archPath} Z`} fill={pillarDark} />
+        <Path d={`${archPath} Z`} fill="url(#palace-arch-glow)" />
+        {[-150, -90, -35, 35, 90, 150].map((dx) => (
+          <Polygon key={dx} points={`200,96 ${200 + dx - 10},640 ${200 + dx + 10},640`} fill={goldLight} opacity={0.035} />
+        ))}
+        <Path d={archPath} fill="none" stroke={goldDeep} strokeWidth={9} />
+        <Path d={archPath} fill="none" stroke={goldDark} strokeWidth={4} />
+        <Path d={archPath} fill="none" stroke={goldLight} strokeWidth={1} opacity={0.7} />
+        <Polygon points="200,70 210,84 200,98 190,84" fill="url(#palace-gold)" stroke={goldDeep} strokeWidth={1} />
 
-      <View className="absolute inset-x-0 bottom-0">
-        <Hills hill={scene.hill} hillDark={scene.hillDark} />
-      </View>
+        <Pillar x={66} width={22} top={262} bottom={640} colors={colors} />
+        <Pillar x={312} width={22} top={262} bottom={640} colors={colors} />
+        <Pillar x={-6} width={40} top={140} bottom={700} colors={colors} />
+        <Pillar x={366} width={40} top={140} bottom={700} colors={colors} />
 
-      <Sparkle size={14} color="--color-gold-light" className="absolute top-[9%] left-[30%]" />
-      <Sparkle size={10} color="--color-white" delay={700} className="absolute top-[26%] right-[30%]" />
-      <Sparkle size={12} color="--color-gold-light" delay={1300} className="absolute top-[44%] left-[8%]" />
-      <Sparkle size={9} color="--color-white" delay={400} className="absolute top-[52%] right-[6%]" />
+        {/* Polished floor with tiles running to the archway. */}
+        <Rect x={0} y={FLOOR_Y} width={VIEW_WIDTH} height={VIEW_HEIGHT - FLOOR_Y} fill="url(#palace-floor)" />
+        {FLOOR_RAYS.map((x) => (
+          <Line key={x} x1={VANISH.x} y1={VANISH.y} x2={x} y2={VIEW_HEIGHT} stroke={goldDark} strokeWidth={0.8} opacity={0.18} />
+        ))}
+        {[668, 712, 772, 850].map((y) => (
+          <Line key={y} x1={0} y1={y} x2={VIEW_WIDTH} y2={y} stroke={goldDark} strokeWidth={0.8} opacity={0.14} />
+        ))}
+        <Line x1={0} y1={FLOOR_Y} x2={VIEW_WIDTH} y2={FLOOR_Y} stroke={goldDark} strokeWidth={1.2} opacity={0.5} />
+        <Ellipse cx={200} cy={FLOOR_Y + 30} rx={200} ry={70} fill="url(#palace-floor-glow)" />
+
+        {bannerY !== undefined && (
+          <>
+            <CrownBanner cx={50} top={bannerY} colors={colors} />
+            <CrownBanner cx={350} top={bannerY} colors={colors} />
+          </>
+        )}
+
+        {BOKEH.map(([x, y, r]) => (
+          <Circle key={`b-${x}-${y}`} cx={x} cy={y} r={r} fill="url(#palace-bokeh)" />
+        ))}
+        {DUST.map(([x, y, r, opacity]) => (
+          <Circle key={`d-${x}-${y}`} cx={x} cy={y} r={r} fill={goldPale} opacity={opacity} />
+        ))}
+
+        <Rect width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#palace-vignette)" />
+      </Svg>
     </View>
   );
 }

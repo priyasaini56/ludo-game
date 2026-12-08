@@ -13,7 +13,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(appFonts);
-  const background = useThemeColor('--color-royal-deep');
+  const background = useThemeColor('--color-night-deep');
   const isReady = fontsLoaded || fontError !== null;
 
   useEffect(() => {

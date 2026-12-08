@@ -2,126 +2,134 @@ import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Stop, Text as SvgText } from 'react-native-svg';
 
 import { useThemeColors } from '@/hooks/use-theme-color';
-import { DISPLAY_FONT_FAMILY } from '@/theme/fonts';
+import { DISPLAY_FONT_FAMILY, HEADING_FONT_FAMILY } from '@/theme/fonts';
 import { enter } from '@/theme/motion';
 
 const VIEW_WIDTH = 300;
-const VIEW_HEIGHT = 212;
+const VIEW_HEIGHT = 196;
 
-const LETTERS = [
-  { char: 'L', x: 62, rotate: -8 },
-  { char: 'U', x: 122, rotate: -3 },
-  { char: 'D', x: 182, rotate: 3 },
-  { char: 'O', x: 242, rotate: 8 },
-] as const;
+/** Logo height as a fraction of its width. */
+export const LOGO_ASPECT = VIEW_HEIGHT / VIEW_WIDTH;
 
-const LETTER_Y = 132;
-const RIBBON_PATH = 'M58 142 H242 L232 160 L242 178 H58 L68 160 Z';
-const RIBBON_FOLD_LEFT = 'M30 150 H70 L62 164 L70 178 H30 L40 164 Z';
-const RIBBON_FOLD_RIGHT = 'M230 150 H270 L260 164 L270 178 H230 L238 164 Z';
+const WORD_Y = 120;
+const RIBBON = 'M64 134 H236 L230 149 L236 164 H64 L70 149 Z';
+const RIBBON_FOLD_LEFT = 'M40 141 H76 L76 170 H40 L50 155.5 Z';
+const RIBBON_FOLD_RIGHT = 'M260 141 H224 L224 170 H260 L250 155.5 Z';
+const LAUREL_STEM = 'M66 176 C30 166 14 134 22 92';
 
-// Laurel leaves along the left branch; the right branch mirrors them.
+// Leaves along the left branch, bottom to top; the right branch mirrors them.
 const LAUREL_LEAVES = [
-  { cx: 56, cy: 200, rotate: -160 },
-  { cx: 40, cy: 192, rotate: -140 },
-  { cx: 27, cy: 178, rotate: -118 },
-  { cx: 19, cy: 161, rotate: -100 },
-  { cx: 17, cy: 143, rotate: -80 },
+  { cx: 58, cy: 176, rotate: -150 },
+  { cx: 42, cy: 170, rotate: -135 },
+  { cx: 30, cy: 158, rotate: -118 },
+  { cx: 22, cy: 143, rotate: -104 },
+  { cx: 18, cy: 127, rotate: -92 },
+  { cx: 18, cy: 111, rotate: -80 },
+  { cx: 22, cy: 96, rotate: -66 },
 ] as const;
 
 export interface LudoArenaLogoProps {
   width?: number;
 }
 
-/** Ludo Arena wordmark: gold crown, chunky outlined letters and a ribbon banner. Pops in once, then stays still. */
-export function LudoArenaLogo({ width = 280 }: LudoArenaLogoProps) {
-  const [outline, inner, goldLight, gold, goldDark, ribbon, ribbonDark, gem, leaf, leafDark] = useThemeColors([
-    '--color-royal-deep',
-    '--color-white',
+/** Ludo Arena wordmark: jewelled crown, polished-gold serif "LUDO", burgundy "ARENA" ribbon and gold laurels. Pops in once. */
+export function LudoArenaLogo({ width = 260 }: LudoArenaLogoProps) {
+  const [outline, goldPale, goldLight, gold, goldDark, goldDeep, burgundyLight, burgundy, burgundyDark, ruby, sapphire] = useThemeColors([
+    '--color-night-deep',
+    '--color-gold-pale',
     '--color-gold-light',
     '--color-gold',
     '--color-gold-dark',
-    '--color-ribbon',
-    '--color-ribbon-dark',
+    '--color-gold-deep',
+    '--color-burgundy-light',
+    '--color-burgundy',
+    '--color-burgundy-dark',
+    '--color-player-red',
     '--color-player-blue',
-    '--color-leaf',
-    '--color-leaf-dark',
   ]);
 
-  const letterProps = { fontFamily: DISPLAY_FONT_FAMILY, fontSize: 84, textAnchor: 'middle' as const };
+  const word = { fontFamily: DISPLAY_FONT_FAMILY, fontSize: 76, letterSpacing: 1, textAnchor: 'middle' as const, x: 150 };
 
   return (
     <Animated.View entering={enter.pop()} accessibilityRole="header" accessibilityLabel="Ludo Arena">
-        <Svg width={width} height={(width * VIEW_HEIGHT) / VIEW_WIDTH} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}>
-          <Defs>
-            <LinearGradient id="logo-letter" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={goldLight} />
-              <Stop offset="0.55" stopColor={gold} />
-              <Stop offset="1" stopColor={goldDark} />
-            </LinearGradient>
-          </Defs>
+      <Svg width={width} height={width * LOGO_ASPECT} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}>
+        <Defs>
+          <LinearGradient id="logo-gold" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={goldPale} />
+            <Stop offset="0.4" stopColor={goldLight} />
+            <Stop offset="0.62" stopColor={gold} />
+            <Stop offset="1" stopColor={goldDark} />
+          </LinearGradient>
+          <LinearGradient id="logo-ribbon" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={burgundyLight} />
+            <Stop offset="1" stopColor={burgundy} />
+          </LinearGradient>
+        </Defs>
 
-          <G>
-            <Polygon
-              points="118,52 112,14 135,34 150,6 165,34 188,14 182,52"
-              fill={gold}
-              stroke={outline}
-              strokeWidth={5}
-              strokeLinejoin="round"
-            />
-            <Polygon points="122,46 118,24 136,40 150,16 164,40 182,24 178,46" fill={goldLight} />
-            <Circle cx={150} cy={38} r={6} fill={ribbon} stroke={outline} strokeWidth={2} />
-            <Circle cx={128} cy={44} r={4} fill={gem} />
-            <Circle cx={172} cy={44} r={4} fill={gem} />
+        {/* Crown */}
+        <G>
+          <Polygon
+            points="120,48 112,14 132,32 150,4 168,32 188,14 180,48"
+            fill="url(#logo-gold)"
+            stroke={goldDeep}
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+          />
+          <Path d="M118 48 H182 V55 H118 Z" fill={goldDark} stroke={goldDeep} strokeWidth={2} />
+          <Circle cx={150} cy={36} r={5} fill={ruby} stroke={goldDeep} strokeWidth={1.5} />
+          <Circle cx={131} cy={41} r={3.4} fill={sapphire} stroke={goldDeep} strokeWidth={1} />
+          <Circle cx={169} cy={41} r={3.4} fill={sapphire} stroke={goldDeep} strokeWidth={1} />
+          <Circle cx={112} cy={13} r={3} fill={goldPale} />
+          <Circle cx={150} cy={4} r={3.4} fill={goldPale} />
+          <Circle cx={188} cy={13} r={3} fill={goldPale} />
+        </G>
+
+        {/* Laurels */}
+        {[1, -1].map((side) => (
+          <G key={side} transform={side === 1 ? undefined : `translate(${VIEW_WIDTH} 0) scale(-1 1)`}>
+            <Path d={LAUREL_STEM} stroke={goldDark} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+            {LAUREL_LEAVES.map(({ cx, cy, rotate }) => (
+              <Ellipse
+                key={cy}
+                cx={cx}
+                cy={cy}
+                rx={9.5}
+                ry={4.4}
+                fill="url(#logo-gold)"
+                stroke={goldDeep}
+                strokeWidth={1}
+                transform={`rotate(${rotate} ${cx} ${cy})`}
+              />
+            ))}
           </G>
+        ))}
 
-          {LETTERS.map(({ char, x, rotate }) => (
-            <G key={char} transform={`rotate(${rotate} ${x} ${LETTER_Y - 30})`}>
-              <SvgText {...letterProps} x={x} y={LETTER_Y} stroke={outline} strokeWidth={16} strokeLinejoin="round" fill={outline}>
-                {char}
-              </SvgText>
-              <SvgText {...letterProps} x={x} y={LETTER_Y} stroke={inner} strokeWidth={7} strokeLinejoin="round" fill={inner}>
-                {char}
-              </SvgText>
-              <SvgText {...letterProps} x={x} y={LETTER_Y} fill="url(#logo-letter)">
-                {char}
-              </SvgText>
-            </G>
-          ))}
+        {/* LUDO: dark drop outline, deep-gold rim, then polished gold face. */}
+        <SvgText {...word} y={WORD_Y + 4} fill={outline} stroke={outline} strokeWidth={9} strokeLinejoin="round">
+          LUDO
+        </SvgText>
+        <SvgText {...word} y={WORD_Y} fill={goldDeep} stroke={goldDeep} strokeWidth={6} strokeLinejoin="round">
+          LUDO
+        </SvgText>
+        <SvgText {...word} y={WORD_Y} fill="url(#logo-gold)" stroke={goldPale} strokeWidth={0.8}>
+          LUDO
+        </SvgText>
 
-          {LAUREL_LEAVES.flatMap(({ cx, cy, rotate }) => [
-            { key: `l-${cx}`, cx, rotate },
-            { key: `r-${cx}`, cx: VIEW_WIDTH - cx, rotate: 180 - rotate },
-          ].map((leafProps) => (
-            <Ellipse
-              key={leafProps.key}
-              cx={leafProps.cx}
-              cy={cy}
-              rx={11}
-              ry={5.5}
-              fill={leaf}
-              stroke={leafDark}
-              strokeWidth={1.5}
-              transform={`rotate(${leafProps.rotate} ${leafProps.cx} ${cy})`}
-            />
-          )))}
-
-          <Path d={RIBBON_FOLD_LEFT} fill={ribbonDark} stroke={outline} strokeWidth={3} strokeLinejoin="round" />
-          <Path d={RIBBON_FOLD_RIGHT} fill={ribbonDark} stroke={outline} strokeWidth={3} strokeLinejoin="round" />
-          <Path d={RIBBON_PATH} fill={ribbon} stroke={outline} strokeWidth={3.5} strokeLinejoin="round" />
-          <SvgText
-            fontFamily={DISPLAY_FONT_FAMILY}
-            fontSize={26}
-            letterSpacing={4}
-            textAnchor="middle"
-            x={150}
-            y={170}
-            fill={inner}
-            stroke={outline}
-            strokeWidth={1}>
-            ARENA
-          </SvgText>
-        </Svg>
+        {/* ARENA ribbon */}
+        <Path d={RIBBON_FOLD_LEFT} fill={burgundyDark} stroke={goldDark} strokeWidth={1.5} strokeLinejoin="round" />
+        <Path d={RIBBON_FOLD_RIGHT} fill={burgundyDark} stroke={goldDark} strokeWidth={1.5} strokeLinejoin="round" />
+        <Path d={RIBBON} fill="url(#logo-ribbon)" stroke={gold} strokeWidth={2} strokeLinejoin="round" />
+        <SvgText
+          fontFamily={HEADING_FONT_FAMILY}
+          fontSize={21}
+          letterSpacing={6}
+          textAnchor="middle"
+          x={153}
+          y={157}
+          fill="url(#logo-gold)">
+          ARENA
+        </SvgText>
+      </Svg>
     </Animated.View>
   );
 }

@@ -16,7 +16,7 @@ const TONES: Record<AlertTone, { container: string; text: TextTone; icon: Lucide
     color: '--color-error',
   },
   info: {
-    container: 'bg-info-soft border-royal-glow',
+    container: 'bg-info-soft border-gold-line',
     text: 'default',
     icon: Info,
     color: '--color-gold-light',
@@ -40,7 +40,7 @@ export function FormMessage({ message, tone = 'error', className }: FormMessageP
       exiting={FadeOut.duration(duration.fast)}
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
-      className={cn('flex-row items-center gap-3 rounded-input border-2 px-4 py-3', container, className)}>
+      className={cn('flex-row items-center gap-3 rounded-input border px-4 py-2.5', container, className)}>
       <Icon size={18} color={iconColor} strokeWidth={2.5} />
       <AppText variant="caption" tone={text} className="flex-1">
         {message}

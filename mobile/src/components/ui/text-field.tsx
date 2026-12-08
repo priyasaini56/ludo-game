@@ -20,11 +20,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
-import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
+import { useThemeColors } from '@/hooks/use-theme-color';
 import { duration, easing } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
-
-export type TextFieldAppearance = 'dark' | 'light';
 
 export interface TextFieldProps
   extends Omit<TextInputProps, 'style' | 'className' | 'placeholderTextColor' | 'secureTextEntry'> {
@@ -34,30 +32,10 @@ export interface TextFieldProps
   error?: string;
   /** Renders the value hidden with a show/hide toggle. */
   secure?: boolean;
-  appearance?: TextFieldAppearance;
   compact?: boolean;
   className?: string;
   ref?: Ref<TextInputInstance>;
 }
-
-interface AppearanceStyle {
-  field: string;
-  input: string;
-  tokens: readonly [border: ColorToken, icon: ColorToken, placeholder: ColorToken];
-}
-
-const APPEARANCES: Record<TextFieldAppearance, AppearanceStyle> = {
-  dark: {
-    field: 'bg-input',
-    input: 'text-text',
-    tokens: ['--color-input-border', '--color-text-muted', '--color-text-muted'],
-  },
-  light: {
-    field: 'bg-input-light',
-    input: 'text-text-dark',
-    tokens: ['--color-input-light-border', '--color-royal', '--color-placeholder-light'],
-  },
-};
 
 const ICON_SIZE = 19;
 const SHAKE_DISTANCE = 7;
@@ -67,7 +45,6 @@ export function TextField({
   icon: Icon,
   error,
   secure = false,
-  appearance = 'dark',
   compact = false,
   className,
   ref,
@@ -75,10 +52,11 @@ export function TextField({
   onBlur,
   ...inputProps
 }: TextFieldProps) {
-  const style = APPEARANCES[appearance];
   const [isHidden, setIsHidden] = useState(secure);
   const [borderIdle, iconIdle, placeholder, borderFocus, borderError] = useThemeColors([
-    ...style.tokens,
+    '--color-input-border',
+    '--color-gold-light',
+    '--color-text-muted',
     '--color-gold',
     '--color-error',
   ]);
@@ -128,14 +106,13 @@ export function TextField({
       <View>
         <Animated.View
           pointerEvents="none"
-          className="absolute -inset-1 rounded-input border-2 border-gold-glow"
+          className="absolute -inset-0.5 rounded-input border-2 border-gold-glow"
           style={ringStyle}
         />
         <Animated.View
           className={cn(
-            'flex-row items-center gap-3 rounded-input border-2 px-4',
-            compact ? 'h-11' : 'h-13',
-            style.field,
+            'flex-row items-center gap-3 rounded-input border bg-input px-4',
+            compact ? 'h-11' : 'h-12',
           )}
           style={containerStyle}>
           {Icon && <Icon size={ICON_SIZE} color={iconColor} strokeWidth={2.4} />}
@@ -148,7 +125,7 @@ export function TextField({
             selectionColor={borderFocus}
             onFocus={handleFocus}
             onBlur={handleBlur}
-            className={cn('h-full flex-1 py-0 font-sans-bold text-body web:outline-none', style.input)}
+            className="h-full flex-1 py-0 font-sans text-body text-text web:outline-none"
           />
           {secure && (
             <Pressable

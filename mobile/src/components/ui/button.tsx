@@ -18,7 +18,7 @@ import { useThemeColor, type ColorToken } from '@/hooks/use-theme-color';
 import { duration, easing, pressScale, spring } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
-export type ButtonVariant = 'gold' | 'royal' | 'light';
+export type ButtonVariant = 'gold' | 'outline';
 export type ButtonSize = 'md' | 'lg';
 
 export interface ButtonProps {
@@ -26,7 +26,7 @@ export interface ButtonProps {
   onPress: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Leading visual, e.g. a brand logo for social sign-in. */
+  /** Leading visual, e.g. an icon before the label. */
   icon?: ReactNode;
   trailingIcon?: LucideIcon;
   /** Shows only the icon; the label is still announced to screen readers. */
@@ -48,34 +48,27 @@ interface VariantStyle {
 
 const VARIANTS: Record<ButtonVariant, VariantStyle> = {
   gold: {
-    face: 'bg-gradient-gold border-2 border-gold-light',
-    edge: 'bg-gold-dark',
+    face: 'bg-gradient-gold border border-gold-pale',
+    edge: 'bg-gold-dark shadow-glow-gold',
     tone: 'onGold',
     iconColor: '--color-text-on-gold',
     shine: true,
   },
-  royal: {
-    face: 'bg-gradient-royal-button border-2 border-royal-glow',
-    edge: 'bg-royal-deep',
+  outline: {
+    face: 'bg-input border border-gold-line',
+    edge: 'bg-transparent',
     tone: 'default',
-    iconColor: '--color-text',
-    shine: false,
-  },
-  light: {
-    face: 'bg-gradient-light border-2 border-light',
-    edge: 'bg-light-edge',
-    tone: 'onLight',
-    iconColor: '--color-text-on-light',
+    iconColor: '--color-gold-light',
     shine: false,
   },
 };
 
 const SIZES: Record<ButtonSize, { height: number; padding: string; text: TextVariant; icon: number }> = {
-  md: { height: 46, padding: 'px-4 gap-2', text: 'label', icon: 18 },
-  lg: { height: 56, padding: 'px-6 gap-2.5', text: 'h3', icon: 22 },
+  md: { height: 44, padding: 'px-4 gap-2', text: 'label', icon: 18 },
+  lg: { height: 52, padding: 'px-6 gap-2.5', text: 'h3', icon: 20 },
 };
 
-const EDGE_DEPTH = 5;
+const EDGE_DEPTH = 3;
 const SHINE_WIDTH = 60;
 
 function Shine({ width }: { width: SharedValue<number> }) {
@@ -110,7 +103,7 @@ function Shine({ width }: { width: SharedValue<number> }) {
   );
 }
 
-/** Chunky 3D game button: gradient face over a darker edge that sinks when pressed. */
+/** Polished gold (or gold-outlined) button: gradient face over a thin darker edge that sinks when pressed. */
 export function Button({
   label,
   onPress,
@@ -165,7 +158,9 @@ export function Button({
           sizing.padding,
         )}
         style={[{ height: sizing.height }, faceStyle]}>
-        <View pointerEvents="none" className="absolute inset-x-2 top-1 h-2/5 rounded-full bg-gradient-gloss" />
+        {variant === 'gold' && (
+          <View pointerEvents="none" className="absolute inset-x-3 top-0.5 h-2/5 rounded-full bg-gradient-gloss" />
+        )}
         {style.shine && !isInactive && <Shine width={width} />}
         {loading ? (
           <ActivityIndicator color={iconColor} />
@@ -173,11 +168,17 @@ export function Button({
           <>
             {icon}
             {!iconOnly && (
-              <AppText variant={sizing.text} tone={style.tone}>
+              // Gold buttons always use the serif heading face; outline buttons keep the sans label.
+              <AppText variant={variant === 'gold' ? 'h3' : sizing.text} tone={style.tone}>
                 {label}
               </AppText>
             )}
-            {TrailingIcon && <TrailingIcon size={sizing.icon} color={iconColor} strokeWidth={3} />}
+            {/* Pinned to the right edge so the label stays centred, as on the reference design. */}
+            {TrailingIcon && (
+              <View className="absolute right-5">
+                <TrailingIcon size={sizing.icon} color={iconColor} strokeWidth={2.75} />
+              </View>
+            )}
           </>
         )}
       </Animated.View>

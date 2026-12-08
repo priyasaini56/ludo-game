@@ -2,28 +2,31 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SceneBackground, type SceneVariant } from '@/components/scene/scene-background';
+import { SceneBackground } from '@/components/scene/scene-background';
 import { cn } from '@/utils/class-names';
 
 export interface ScreenProps {
   children: ReactNode;
-  scene?: SceneVariant;
+  /** Top of the palace's hanging banners as a fraction of screen height; omit for no banners. */
+  bannerTop?: number;
   /** Absolute-positioned scenery drawn above the backdrop and behind the content. */
   decor?: ReactNode;
   /** Scrollable content for forms and long pages; keyboard-aware either way. */
   scroll?: boolean;
   contentClassName?: string;
+  /** Pinned below the content (e.g. a tab bar). It must pad itself for the bottom safe area, which the content then skips. */
+  footer?: ReactNode;
 }
 
-/** Root wrapper for every screen: storybook scene backdrop, safe-area padding and keyboard handling. */
-export function Screen({ children, scene = 'royal', decor, scroll = false, contentClassName }: ScreenProps) {
+/** Root wrapper for every screen: palace backdrop, safe-area padding and keyboard handling. */
+export function Screen({ children, bannerTop, decor, scroll = false, contentClassName, footer }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const safeAreaStyle = { paddingTop: insets.top, paddingBottom: insets.bottom };
+  const safeAreaStyle = { paddingTop: insets.top, paddingBottom: footer ? 0 : insets.bottom };
   const contentClasses = cn('w-full max-w-md self-center px-5', contentClassName);
 
   return (
-    <View className="flex-1 bg-royal-deep">
-      <SceneBackground variant={scene} />
+    <View className="flex-1 bg-night-deep">
+      <SceneBackground bannerTop={bannerTop} />
       {decor}
       <KeyboardAvoidingView
         className="flex-1"
@@ -44,6 +47,7 @@ export function Screen({ children, scene = 'royal', decor, scroll = false, conte
           </View>
         )}
       </KeyboardAvoidingView>
+      {footer}
     </View>
   );
 }

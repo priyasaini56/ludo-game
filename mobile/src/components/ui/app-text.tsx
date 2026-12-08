@@ -15,15 +15,19 @@ export type TextVariant =
   | 'bodyStrong'
   | 'label'
   | 'caption'
+  | 'title'
+  | 'fancy'
+  | 'fancySmall'
+  | 'tiny'
+  | 'micro'
   | 'overline';
 
 export type TextTone =
   | 'default'
   | 'soft'
   | 'muted'
-  | 'dark'
+  | 'heading'
   | 'onGold'
-  | 'onLight'
   | 'gold'
   | 'success'
   | 'error'
@@ -33,15 +37,20 @@ export type TextAlign = 'left' | 'center' | 'right';
 
 const VARIANT_CLASSES: Record<TextVariant, string> = {
   hero: 'font-display text-hero',
-  display: 'font-display text-display',
-  h1: 'font-display text-h1',
-  h2: 'font-display text-h2',
-  h3: 'font-display text-h3',
+  display: 'font-heading text-display',
+  h1: 'font-heading text-h1',
+  h2: 'font-heading text-h2',
+  h3: 'font-heading text-h3',
   bodyLarge: 'font-sans-bold text-body-lg',
   body: 'font-sans text-body',
   bodyStrong: 'font-sans-extrabold text-body',
   label: 'font-sans-extrabold text-label',
   caption: 'font-sans-bold text-caption',
+  title: 'font-sans-extrabold text-body',
+  fancy: 'font-fancy text-h2',
+  fancySmall: 'font-fancy text-title',
+  tiny: 'font-sans-bold text-overline',
+  micro: 'font-sans-bold text-micro',
   overline: 'font-sans-black text-overline uppercase tracking-wider',
 };
 
@@ -49,9 +58,8 @@ const TONE_CLASSES: Record<TextTone, string> = {
   default: 'text-text',
   soft: 'text-text-soft',
   muted: 'text-text-muted',
-  dark: 'text-text-dark',
+  heading: 'text-text-heading',
   onGold: 'text-text-on-gold',
-  onLight: 'text-text-on-light',
   gold: 'text-gold-light',
   success: 'text-success',
   error: 'text-error',
@@ -67,13 +75,13 @@ const ALIGN_CLASSES: Record<TextAlign, string> = {
   right: 'text-right',
 };
 
-const RAISED_OFFSET = { width: 0, height: 3 };
+const RAISED_OFFSET = { width: 0, height: 2 };
 
 export interface AppTextProps extends TextProps {
   variant?: TextVariant;
   tone?: TextTone;
   align?: TextAlign;
-  /** Chunky drop shadow for game-style titles on busy backgrounds. */
+  /** Soft drop shadow that lifts titles off busy backgrounds. */
   raised?: boolean;
   className?: string;
 }
@@ -90,7 +98,7 @@ export function AppText({
 }: AppTextProps) {
   const shadowColor = useThemeColor('--color-shadow');
   const raisedStyle = raised
-    ? { textShadowColor: shadowColor, textShadowOffset: RAISED_OFFSET, textShadowRadius: 1 }
+    ? { textShadowColor: shadowColor, textShadowOffset: RAISED_OFFSET, textShadowRadius: 4 }
     : undefined;
 
   return (

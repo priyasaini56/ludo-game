@@ -1,16 +1,16 @@
-import { ChevronRight, LockKeyhole, Mail } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ArrowRight, LockKeyhole, Mail, UserPlus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { View, type TextInputInstance } from 'react-native';
 
-import { AuthScreenLayout } from '@/components/auth/auth-screen-layout';
-import { AnimatedMascot } from '@/components/game/animated-mascot';
-import { AnimatedDice } from '@/components/game/animated-dice';
+import { AuthScreenLayout, OrDivider } from '@/components/auth/auth-screen-layout';
 import { Button } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { TextField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/text-link';
 import { useIsSmallScreen } from '@/hooks/use-small-screen';
 import { useForm } from '@/hooks/use-form';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { logIn } from '@/services/auth-service';
 import { successFeedback } from '@/utils/vibration-feedback';
 import { validateLogin, type LoginValues } from '@/utils/validation';
@@ -25,9 +25,9 @@ export default function LoginScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const handleLogin = async (values: LoginValues) => {
     setNotice(null);
-    const user = await logIn(values);
+    await logIn(values);
     successFeedback();
-    setNotice(`Welcome back, ${user.name}! You're logged in.`);
+    router.replace('/home');
   };
 
   const { values, errors, formError, isSubmitting, setField, submit } = useForm(
@@ -35,33 +35,18 @@ export default function LoginScreen() {
     validateLogin,
     handleLogin,
   );
-  const mascot = compact ? 62 : 80;
+  const gold = useThemeColor('--color-gold-light');
 
   return (
-    <AuthScreenLayout
-      activeTab="login"
-      title="Welcome Back!"
-      subtitle="Roll, Play, Win — Your Ludo Journey Continues!"
-      cornerLeft={
-        <>
-          <AnimatedMascot color="blue" size={mascot} cheer index={1} />
-          <AnimatedMascot color="yellow" size={mascot * 0.8} cheer index={2} />
-        </>
-      }
-      cornerRight={
-        <>
-          <AnimatedDice size={mascot * 0.6} index={3} />
-          <AnimatedMascot color="red" size={mascot} crown cheer index={4} />
-        </>
-      }>
+    <AuthScreenLayout title="Welcome Back" subtitle="Login to continue your Ludo journey">
       {formError && <FormMessage message={formError} />}
       {notice && !formError && <FormMessage message={notice} tone="info" />}
 
-      <View className={compact ? 'gap-2.5' : 'gap-3.5'}>
+      <View className={compact ? 'gap-2.5' : 'gap-3'}>
         <TextField
-          label="Email or Mobile"
+          label="Email or Mobile Number"
           icon={Mail}
-          placeholder="Email or Mobile"
+          placeholder="Email or Mobile Number"
           compact={compact}
           value={values.identifier}
           onChangeText={setField('identifier')}
@@ -93,7 +78,7 @@ export default function LoginScreen() {
         />
         <TextLink
           label="Forgot Password?"
-          tone="default"
+          tone="gold"
           variant="caption"
           onPress={() => setNotice(FORGOT_PASSWORD_NOTICE)}
           className="self-end"
@@ -102,11 +87,22 @@ export default function LoginScreen() {
 
       <Button
         label="Login"
-        trailingIcon={ChevronRight}
+        trailingIcon={ArrowRight}
         size={compact ? 'md' : 'lg'}
         loading={isSubmitting}
         onPress={submit}
         accessibilityHint="Signs you in to your account"
+      />
+
+      <OrDivider />
+
+      <Button
+        label="Create New Account"
+        variant="outline"
+        size="md"
+        icon={<UserPlus size={18} color={gold} strokeWidth={2.2} />}
+        onPress={() => router.push('/signup')}
+        accessibilityHint="Opens the sign-up form"
       />
     </AuthScreenLayout>
   );

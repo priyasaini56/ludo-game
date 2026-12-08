@@ -19,7 +19,6 @@ export interface SignupValues {
   identifier: string;
   password: string;
   confirmPassword: string;
-  acceptedTerms: boolean;
 }
 
 type Errors<T> = Partial<Record<keyof T, string>>;
@@ -56,6 +55,5 @@ export function validateSignup(values: SignupValues): Errors<SignupValues> {
     password: validatePassword(values.password),
     confirmPassword:
       values.confirmPassword !== values.password ? "Passwords don't match." : undefined,
-    acceptedTerms: values.acceptedTerms ? undefined : 'Please accept the Terms & Privacy Policy.',
   };
 }
