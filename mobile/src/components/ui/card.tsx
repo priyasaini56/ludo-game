@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import Animated, { type AnimatedProps } from 'react-native-reanimated';
 
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
 
 export interface CardProps extends Pick<AnimatedProps<ViewProps>, 'entering' | 'exiting'> {
   children: ReactNode;

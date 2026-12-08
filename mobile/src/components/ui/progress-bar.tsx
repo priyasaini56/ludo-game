@@ -26,9 +26,9 @@ export function ProgressBar({ progress, accessibilityLabel }: ProgressBarProps) 
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
-      className="h-5 overflow-hidden rounded-full border-2 border-royal-dark bg-royal-deep p-0.5">
+      className="h-2.5 overflow-hidden rounded-full bg-shadow">
       <Animated.View className="h-full overflow-hidden rounded-full bg-gradient-progress" style={fillStyle}>
-        <View className="absolute inset-x-1 top-0.5 h-1/3 rounded-full bg-highlight" />
+        <View className="absolute inset-x-1 top-0 h-1/2 rounded-full bg-highlight" />
       </Animated.View>
     </View>
   );

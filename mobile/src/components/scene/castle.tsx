@@ -1,6 +1,6 @@
 import Svg, { Path, Polygon, Rect } from 'react-native-svg';
 
-import { useColorTokens, type ColorToken } from '@/hooks/use-color-token';
+import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 
 export interface CastleProps {
   width: number;
@@ -13,7 +13,7 @@ const ASPECT = 156 / 120;
 
 /** Storybook castle silhouette with cone-roof towers, lit windows and a flag. */
 export function Castle({ width, wall, roof, opacity = 1 }: CastleProps) {
-  const [wallColor, roofColor, windowColor, flagColor, shade] = useColorTokens([
+  const [wallColor, roofColor, windowColor, flagColor, shade] = useThemeColors([
     wall,
     roof,
     '--color-window',

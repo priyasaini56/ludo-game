@@ -10,10 +10,10 @@ function toColor(value: string | number | undefined): string {
 }
 
 /** Resolves a theme color for props that cannot take a className (SVG fills, icon colors). */
-export function useColorToken(token: ColorToken): string {
+export function useThemeColor(token: ColorToken): string {
   return toColor(useCSSVariable(token));
 }
 
-export function useColorTokens(tokens: readonly ColorToken[]): string[] {
+export function useThemeColors(tokens: readonly ColorToken[]): string[] {
   return useCSSVariable([...tokens]).map(toColor);
 }

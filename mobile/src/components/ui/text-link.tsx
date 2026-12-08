@@ -1,5 +1,5 @@
 import { AppText, type TextTone, type TextVariant } from '@/components/ui/app-text';
-import { PressableScale } from '@/components/ui/pressable-scale';
+import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { pressScale } from '@/theme/motion';
 
 export interface TextLinkProps {
@@ -19,7 +19,7 @@ export function TextLink({
   className,
 }: TextLinkProps) {
   return (
-    <PressableScale
+    <BouncyPressable
       accessibilityRole="link"
       accessibilityLabel={label}
       hitSlop={10}
@@ -29,6 +29,6 @@ export function TextLink({
       <AppText variant={variant} tone={tone}>
         {label}
       </AppText>
-    </PressableScale>
+    </BouncyPressable>
   );
 }

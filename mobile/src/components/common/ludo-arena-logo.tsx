@@ -1,18 +1,12 @@
-import { useEffect } from 'react';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, Stop, Text as SvgText } from 'react-native-svg';
+import Animated from 'react-native-reanimated';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, Stop, Text as SvgText } from 'react-native-svg';
 
-import { useColorTokens } from '@/hooks/use-color-token';
+import { useThemeColors } from '@/hooks/use-theme-color';
 import { DISPLAY_FONT_FAMILY } from '@/theme/fonts';
-import { duration, easing, enter } from '@/theme/motion';
+import { enter } from '@/theme/motion';
 
 const VIEW_WIDTH = 300;
-const VIEW_HEIGHT = 200;
+const VIEW_HEIGHT = 212;
 
 const LETTERS = [
   { char: 'L', x: 62, rotate: -8 },
@@ -26,15 +20,22 @@ const RIBBON_PATH = 'M58 142 H242 L232 160 L242 178 H58 L68 160 Z';
 const RIBBON_FOLD_LEFT = 'M30 150 H70 L62 164 L70 178 H30 L40 164 Z';
 const RIBBON_FOLD_RIGHT = 'M230 150 H270 L260 164 L270 178 H230 L238 164 Z';
 
-export interface LogoProps {
+// Laurel leaves along the left branch; the right branch mirrors them.
+const LAUREL_LEAVES = [
+  { cx: 56, cy: 200, rotate: -160 },
+  { cx: 40, cy: 192, rotate: -140 },
+  { cx: 27, cy: 178, rotate: -118 },
+  { cx: 19, cy: 161, rotate: -100 },
+  { cx: 17, cy: 143, rotate: -80 },
+] as const;
+
+export interface LudoArenaLogoProps {
   width?: number;
-  /** Bobs gently after popping in. */
-  animated?: boolean;
 }
 
-/** Ludo Arena wordmark: gold crown, chunky outlined letters and a ribbon banner. */
-export function Logo({ width = 280, animated = true }: LogoProps) {
-  const [outline, inner, goldLight, gold, goldDark, ribbon, ribbonDark, gem] = useColorTokens([
+/** Ludo Arena wordmark: gold crown, chunky outlined letters and a ribbon banner. Pops in once, then stays still. */
+export function LudoArenaLogo({ width = 280 }: LudoArenaLogoProps) {
+  const [outline, inner, goldLight, gold, goldDark, ribbon, ribbonDark, gem, leaf, leafDark] = useThemeColors([
     '--color-royal-deep',
     '--color-white',
     '--color-gold-light',
@@ -43,23 +44,14 @@ export function Logo({ width = 280, animated = true }: LogoProps) {
     '--color-ribbon',
     '--color-ribbon-dark',
     '--color-player-blue',
+    '--color-leaf',
+    '--color-leaf-dark',
   ]);
-  const float = useSharedValue(0);
-
-  useEffect(() => {
-    if (!animated) return;
-    float.set(withRepeat(withTiming(1, { duration: duration.float, easing: easing.inOut }), -1, true));
-  }, [animated, float]);
-
-  const floatStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -6 * float.get() }, { rotate: `${(float.get() - 0.5) * 2}deg` }],
-  }));
 
   const letterProps = { fontFamily: DISPLAY_FONT_FAMILY, fontSize: 84, textAnchor: 'middle' as const };
 
   return (
     <Animated.View entering={enter.pop()} accessibilityRole="header" accessibilityLabel="Ludo Arena">
-      <Animated.View style={floatStyle}>
         <Svg width={width} height={(width * VIEW_HEIGHT) / VIEW_WIDTH} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}>
           <Defs>
             <LinearGradient id="logo-letter" x1="0" y1="0" x2="0" y2="1">
@@ -97,6 +89,23 @@ export function Logo({ width = 280, animated = true }: LogoProps) {
             </G>
           ))}
 
+          {LAUREL_LEAVES.flatMap(({ cx, cy, rotate }) => [
+            { key: `l-${cx}`, cx, rotate },
+            { key: `r-${cx}`, cx: VIEW_WIDTH - cx, rotate: 180 - rotate },
+          ].map((leafProps) => (
+            <Ellipse
+              key={leafProps.key}
+              cx={leafProps.cx}
+              cy={cy}
+              rx={11}
+              ry={5.5}
+              fill={leaf}
+              stroke={leafDark}
+              strokeWidth={1.5}
+              transform={`rotate(${leafProps.rotate} ${leafProps.cx} ${cy})`}
+            />
+          )))}
+
           <Path d={RIBBON_FOLD_LEFT} fill={ribbonDark} stroke={outline} strokeWidth={3} strokeLinejoin="round" />
           <Path d={RIBBON_FOLD_RIGHT} fill={ribbonDark} stroke={outline} strokeWidth={3} strokeLinejoin="round" />
           <Path d={RIBBON_PATH} fill={ribbon} stroke={outline} strokeWidth={3.5} strokeLinejoin="round" />
@@ -113,7 +122,6 @@ export function Logo({ width = 280, animated = true }: LogoProps) {
             ARENA
           </SvgText>
         </Svg>
-      </Animated.View>
     </Animated.View>
   );
 }

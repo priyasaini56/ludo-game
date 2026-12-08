@@ -1,8 +1,8 @@
 import { Text, type TextProps } from 'react-native';
 
-import { useColorToken } from '@/hooks/use-color-token';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import type { PlayerColor } from '@/types/game';
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
 
 export type TextVariant =
   | 'hero'
@@ -88,7 +88,7 @@ export function AppText({
   style,
   ...rest
 }: AppTextProps) {
-  const shadowColor = useColorToken('--color-shadow');
+  const shadowColor = useThemeColor('--color-shadow');
   const raisedStyle = raised
     ? { textShadowColor: shadowColor, textShadowOffset: RAISED_OFFSET, textShadowRadius: 1 }
     : undefined;

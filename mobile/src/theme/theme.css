@@ -35,6 +35,18 @@
   --color-hill-dark: #2f9a46;
   --color-hill-royal: #2e1478;
   --color-hill-royal-dark: #1e0b55;
+  --color-leaf: #43c252;
+  --color-leaf-dark: #23863a;
+  --color-board-path: #fff7e6;
+  --color-board-edge: #e2c48f;
+  --color-board-side: #b98a4a;
+  --color-stone-light: #ddd6f0;
+  --color-stone: #a89fca;
+  --color-stone-dark: #6f6896;
+  --color-dirt: #f1d49a;
+  --color-flower: #ff86c2;
+  --color-flower-center: #ffd84d;
+  --color-ray: rgba(255, 240, 140, 0.5);
 
   /* Gold: primary action color */
   --color-gold-light: #fff07a;
@@ -52,6 +64,9 @@
   --color-card-bottom: #4a22c2;
   --color-input: rgba(28, 8, 88, 0.55);
   --color-input-border: rgba(183, 155, 255, 0.45);
+  --color-input-light: #f4efff;
+  --color-input-light-border: #d6c8ff;
+  --color-placeholder-light: #8a7bbd;
   --color-tab-track: rgba(28, 8, 88, 0.45);
   --color-light: #ffffff;
   --color-light-edge: #c9bff0;

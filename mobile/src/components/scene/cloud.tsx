@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Ellipse, Rect } from 'react-native-svg';
 
-import { useColorTokens } from '@/hooks/use-color-token';
+import { useThemeColors } from '@/hooks/use-theme-color';
 import { duration as motionDuration, easing } from '@/theme/motion';
 
 export interface CloudProps {
@@ -15,7 +15,7 @@ export interface CloudProps {
 
 /** Puffy cartoon cloud that drifts slowly side to side. */
 export function Cloud({ width, drift = 30, delay = 0, opacity = 1, className }: CloudProps) {
-  const [fill, shade] = useColorTokens(['--color-cloud', '--color-cloud-shade']);
+  const [fill, shade] = useThemeColors(['--color-cloud', '--color-cloud-shade']);
   const progress = useSharedValue(0);
 
   useEffect(() => {

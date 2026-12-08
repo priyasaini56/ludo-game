@@ -8,10 +8,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import { useColorToken, type ColorToken } from '@/hooks/use-color-token';
+import { useThemeColor, type ColorToken } from '@/hooks/use-theme-color';
 import { duration as motionDuration, easing } from '@/theme/motion';
 
-export interface GlowOrbProps {
+export interface SoftGlowProps {
   /** Unique per screen: SVG gradient ids are global on web. */
   id: string;
   color: ColorToken;
@@ -25,7 +25,7 @@ export interface GlowOrbProps {
 }
 
 /** Soft radial light that slowly drifts and breathes, used for ambient depth and glows. */
-export function GlowOrb({
+export function SoftGlow({
   id,
   color,
   size,
@@ -34,8 +34,8 @@ export function GlowOrb({
   duration = motionDuration.ambient,
   delay = 0,
   className,
-}: GlowOrbProps) {
-  const fill = useColorToken(color);
+}: SoftGlowProps) {
+  const fill = useThemeColor(color);
   const progress = useSharedValue(0);
 
   useEffect(() => {

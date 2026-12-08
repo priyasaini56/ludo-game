@@ -8,11 +8,11 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { pressScale, spring } from '@/theme/motion';
-import { tapFeedback } from '@/utils/haptics';
+import { tapFeedback } from '@/utils/vibration-feedback';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
+export interface BouncyPressableProps extends Omit<PressableProps, 'style'> {
   className?: string;
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
@@ -20,7 +20,7 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
 }
 
 /** Base for every tappable surface: springy press-in scale plus a light haptic tap. */
-export function PressableScale({
+export function BouncyPressable({
   className,
   style,
   scaleTo = pressScale.button,
@@ -31,7 +31,7 @@ export function PressableScale({
   onPress,
   children,
   ...rest
-}: PressableScaleProps) {
+}: BouncyPressableProps) {
   const pressed = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({

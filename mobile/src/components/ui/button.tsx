@@ -13,10 +13,10 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText, type TextTone, type TextVariant } from '@/components/ui/app-text';
-import { PressableScale } from '@/components/ui/pressable-scale';
-import { useColorToken, type ColorToken } from '@/hooks/use-color-token';
+import { BouncyPressable } from '@/components/ui/bouncy-pressable';
+import { useThemeColor, type ColorToken } from '@/hooks/use-theme-color';
 import { duration, easing, pressScale, spring } from '@/theme/motion';
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
 
 export type ButtonVariant = 'gold' | 'royal' | 'light';
 export type ButtonSize = 'md' | 'lg';
@@ -29,6 +29,8 @@ export interface ButtonProps {
   /** Leading visual, e.g. a brand logo for social sign-in. */
   icon?: ReactNode;
   trailingIcon?: LucideIcon;
+  /** Shows only the icon; the label is still announced to screen readers. */
+  iconOnly?: boolean;
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
@@ -116,6 +118,7 @@ export function Button({
   size = 'lg',
   icon,
   trailingIcon: TrailingIcon,
+  iconOnly = false,
   loading = false,
   disabled = false,
   fullWidth = true,
@@ -124,7 +127,7 @@ export function Button({
 }: ButtonProps) {
   const style = VARIANTS[variant];
   const sizing = SIZES[size];
-  const iconColor = useColorToken(style.iconColor);
+  const iconColor = useThemeColor(style.iconColor);
   const width = useSharedValue(0);
   const sink = useSharedValue(0);
   const isInactive = disabled || loading;
@@ -138,7 +141,7 @@ export function Button({
   };
 
   return (
-    <PressableScale
+    <BouncyPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
@@ -169,13 +172,15 @@ export function Button({
         ) : (
           <>
             {icon}
-            <AppText variant={sizing.text} tone={style.tone}>
-              {label}
-            </AppText>
+            {!iconOnly && (
+              <AppText variant={sizing.text} tone={style.tone}>
+                {label}
+              </AppText>
+            )}
             {TrailingIcon && <TrailingIcon size={sizing.icon} color={iconColor} strokeWidth={3} />}
           </>
         )}
       </Animated.View>
-    </PressableScale>
+    </BouncyPressable>
   );
 }

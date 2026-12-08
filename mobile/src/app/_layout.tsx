@@ -6,14 +6,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
-import { useColorToken } from '@/hooks/use-color-token';
+import { useThemeColor } from '@/hooks/use-theme-color';
 import { appFonts } from '@/theme/fonts';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(appFonts);
-  const background = useColorToken('--color-royal-deep');
+  const background = useThemeColor('--color-royal-deep');
   const isReady = fontsLoaded || fontError !== null;
 
   useEffect(() => {

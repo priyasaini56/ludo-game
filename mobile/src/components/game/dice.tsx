@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import type { DiceValue } from '@/types/game';
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
 
 type GridIndex = 0 | 1 | 2;
 type PipPosition = readonly [column: GridIndex, row: GridIndex];

@@ -3,16 +3,16 @@ import { View, type LayoutChangeEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
-import { PressableScale } from '@/components/ui/pressable-scale';
+import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { pressScale, spring } from '@/theme/motion';
 
-export interface SegmentedTab<T extends string> {
+export interface TabOption<T extends string> {
   value: T;
   label: string;
 }
 
-export interface SegmentedTabsProps<T extends string> {
-  tabs: readonly SegmentedTab<T>[];
+export interface TabSwitcherProps<T extends string> {
+  tabs: readonly TabOption<T>[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -20,7 +20,7 @@ export interface SegmentedTabsProps<T extends string> {
 const TRACK_PADDING = 4;
 
 /** Pill tab switcher with a gold thumb that springs between options. */
-export function SegmentedTabs<T extends string>({ tabs, value, onChange }: SegmentedTabsProps<T>) {
+export function TabSwitcher<T extends string>({ tabs, value, onChange }: TabSwitcherProps<T>) {
   const [trackWidth, setTrackWidth] = useState(0);
   const activeIndex = Math.max(0, tabs.findIndex((tab) => tab.value === value));
   const tabWidth = tabs.length > 0 ? (trackWidth - TRACK_PADDING * 2) / tabs.length : 0;
@@ -54,7 +54,7 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange }: Segme
       {tabs.map((tab, index) => {
         const isActive = index === activeIndex;
         return (
-          <PressableScale
+          <BouncyPressable
             key={tab.value}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
@@ -64,7 +64,7 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange }: Segme
             <AppText variant="h3" tone={isActive ? 'onGold' : 'soft'}>
               {tab.label}
             </AppText>
-          </PressableScale>
+          </BouncyPressable>
         );
       })}
     </View>

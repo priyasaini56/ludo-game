@@ -20,47 +20,67 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
-import { useColorTokens } from '@/hooks/use-color-token';
+import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { duration, easing } from '@/theme/motion';
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
+
+export type TextFieldAppearance = 'dark' | 'light';
 
 export interface TextFieldProps
   extends Omit<TextInputProps, 'style' | 'className' | 'placeholderTextColor' | 'secureTextEntry'> {
-  /** Used as the accessibility label; shown above the field only when showLabel is set. */
+  /** Accessibility label; the visible hint is the placeholder. */
   label: string;
-  showLabel?: boolean;
   icon?: LucideIcon;
   error?: string;
   /** Renders the value hidden with a show/hide toggle. */
   secure?: boolean;
+  appearance?: TextFieldAppearance;
+  compact?: boolean;
   className?: string;
   ref?: Ref<TextInputInstance>;
 }
 
-const ICON_SIZE = 20;
+interface AppearanceStyle {
+  field: string;
+  input: string;
+  tokens: readonly [border: ColorToken, icon: ColorToken, placeholder: ColorToken];
+}
+
+const APPEARANCES: Record<TextFieldAppearance, AppearanceStyle> = {
+  dark: {
+    field: 'bg-input',
+    input: 'text-text',
+    tokens: ['--color-input-border', '--color-text-muted', '--color-text-muted'],
+  },
+  light: {
+    field: 'bg-input-light',
+    input: 'text-text-dark',
+    tokens: ['--color-input-light-border', '--color-royal', '--color-placeholder-light'],
+  },
+};
+
+const ICON_SIZE = 19;
 const SHAKE_DISTANCE = 7;
 
 export function TextField({
   label,
-  showLabel = false,
   icon: Icon,
   error,
   secure = false,
+  appearance = 'dark',
+  compact = false,
   className,
   ref,
   onFocus,
   onBlur,
   ...inputProps
 }: TextFieldProps) {
-  const [isFocused, setIsFocused] = useState(false);
+  const style = APPEARANCES[appearance];
   const [isHidden, setIsHidden] = useState(secure);
-  const [borderIdle, borderFocus, borderError, iconIdle, iconActive, placeholder] = useColorTokens([
-    '--color-input-border',
+  const [borderIdle, iconIdle, placeholder, borderFocus, borderError] = useThemeColors([
+    ...style.tokens,
     '--color-gold',
     '--color-error',
-    '--color-text-muted',
-    '--color-gold-light',
-    '--color-text-muted',
   ]);
 
   const focus = useSharedValue(0);
@@ -91,28 +111,20 @@ export function TextField({
   }));
 
   const handleFocus = (event: TextInputFocusEvent) => {
-    setIsFocused(true);
     focus.set(withTiming(1, { duration: duration.base, easing: easing.standard }));
     onFocus?.(event);
   };
 
   const handleBlur = (event: TextInputFocusEvent) => {
-    setIsFocused(false);
     focus.set(withTiming(0, { duration: duration.base, easing: easing.standard }));
     onBlur?.(event);
   };
 
-  const iconColor = hasError ? borderError : isFocused ? iconActive : iconIdle;
-  const ToggleIcon = isHidden ? Eye : EyeOff;
+  const iconColor = hasError ? borderError : iconIdle;
+  const ToggleIcon = isHidden ? EyeOff : Eye;
 
   return (
-    <View className={cn('gap-2', className)}>
-      {showLabel && (
-        <AppText variant="label" tone={hasError ? 'error' : isFocused ? 'gold' : 'soft'}>
-          {label}
-        </AppText>
-      )}
-
+    <View className={cn('gap-1', className)}>
       <View>
         <Animated.View
           pointerEvents="none"
@@ -120,7 +132,11 @@ export function TextField({
           style={ringStyle}
         />
         <Animated.View
-          className="h-13 flex-row items-center gap-3 rounded-input border-2 bg-input px-4"
+          className={cn(
+            'flex-row items-center gap-3 rounded-input border-2 px-4',
+            compact ? 'h-11' : 'h-13',
+            style.field,
+          )}
           style={containerStyle}>
           {Icon && <Icon size={ICON_SIZE} color={iconColor} strokeWidth={2.4} />}
           <TextInput
@@ -132,7 +148,7 @@ export function TextField({
             selectionColor={borderFocus}
             onFocus={handleFocus}
             onBlur={handleBlur}
-            className="h-full flex-1 py-0 font-sans-bold text-body text-text web:outline-none"
+            className={cn('h-full flex-1 py-0 font-sans-bold text-body web:outline-none', style.input)}
           />
           {secure && (
             <Pressable
@@ -153,7 +169,7 @@ export function TextField({
           exiting={FadeOut.duration(duration.fast)}
           accessibilityLiveRegion="polite"
           className="flex-row items-center gap-1.5 px-1">
-          <CircleAlert size={14} color={borderError} strokeWidth={2.5} />
+          <CircleAlert size={13} color={borderError} strokeWidth={2.5} />
           <AppText variant="caption" tone="error">
             {error}
           </AppText>

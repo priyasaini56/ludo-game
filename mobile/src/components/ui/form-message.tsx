@@ -2,9 +2,9 @@ import { CircleAlert, Info, type LucideIcon } from 'lucide-react-native';
 import Animated, { FadeOut } from 'react-native-reanimated';
 
 import { AppText, type TextTone } from '@/components/ui/app-text';
-import { useColorToken, type ColorToken } from '@/hooks/use-color-token';
+import { useThemeColor, type ColorToken } from '@/hooks/use-theme-color';
 import { duration, enter } from '@/theme/motion';
-import { cn } from '@/utils/cn';
+import { cn } from '@/utils/class-names';
 
 export type AlertTone = 'error' | 'info';
 
@@ -23,16 +23,16 @@ const TONES: Record<AlertTone, { container: string; text: TextTone; icon: Lucide
   },
 };
 
-export interface InlineAlertProps {
+export interface FormMessageProps {
   message: string;
   tone?: AlertTone;
   className?: string;
 }
 
 /** Form-level feedback banner that pops in and fades out. */
-export function InlineAlert({ message, tone = 'error', className }: InlineAlertProps) {
+export function FormMessage({ message, tone = 'error', className }: FormMessageProps) {
   const { container, text, icon: Icon, color } = TONES[tone];
-  const iconColor = useColorToken(color);
+  const iconColor = useThemeColor(color);
 
   return (
     <Animated.View

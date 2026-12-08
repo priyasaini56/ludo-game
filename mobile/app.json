@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "Ludo Arena",
     "slug": "mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -28,7 +28,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#05030D",
+          "backgroundColor": "#2F8FF0",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
