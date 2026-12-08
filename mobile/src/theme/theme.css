@@ -1,0 +1,181 @@
+/*
+ * Ludo Arena design tokens: the single source of truth for colors, type, radii and shadows.
+ * Default Tailwind palettes are reset so only brand tokens are available as classes.
+ * `static` keeps every token readable from JS via useCSSVariable (see use-color-token.ts).
+ */
+@theme static {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Sky scene (splash) */
+  --color-sky-top: #2f8ff0;
+  --color-sky: #5cb8ff;
+  --color-sky-bottom: #b9e6ff;
+  --color-cloud: #ffffff;
+  --color-cloud-shade: #d9eeff;
+
+  /* Royal scene (auth, menus) */
+  --color-royal-deep: #241064;
+  --color-royal-dark: #3a1898;
+  --color-royal: #5a2fd6;
+  --color-royal-light: #8a62ff;
+  --color-royal-glow: #b79bff;
+  --color-castle: #4a24b8;
+  --color-castle-far: #6b45e0;
+
+  /* Scenery */
+  --color-castle-sky: #7ea8f2;
+  --color-castle-sky-far: #a8c8fb;
+  --color-roof: #ff5d6c;
+  --color-roof-royal: #8a3fe0;
+  --color-window: #ffe68a;
+  --color-hill: #4cc95e;
+  --color-hill-dark: #2f9a46;
+  --color-hill-royal: #2e1478;
+  --color-hill-royal-dark: #1e0b55;
+
+  /* Gold: primary action color */
+  --color-gold-light: #fff07a;
+  --color-gold: #ffcc22;
+  --color-gold-dark: #f39a00;
+  --color-gold-deep: #b45f00;
+  --color-gold-glow: rgba(255, 204, 34, 0.55);
+
+  /* Ribbon / accent */
+  --color-ribbon: #ff4d5e;
+  --color-ribbon-dark: #c4203a;
+
+  /* Surfaces */
+  --color-card-top: #6c3ff0;
+  --color-card-bottom: #4a22c2;
+  --color-input: rgba(28, 8, 88, 0.55);
+  --color-input-border: rgba(183, 155, 255, 0.45);
+  --color-tab-track: rgba(28, 8, 88, 0.45);
+  --color-light: #ffffff;
+  --color-light-edge: #c9bff0;
+  --color-highlight: rgba(255, 255, 255, 0.45);
+  --color-highlight-soft: rgba(255, 255, 255, 0.18);
+  --color-shadow: rgba(20, 6, 60, 0.45);
+
+  /* Text */
+  --color-text: #ffffff;
+  --color-text-soft: #ece5ff;
+  --color-text-muted: #c3b4f5;
+  --color-text-dark: #2a1460;
+  --color-text-on-gold: #5a2a00;
+  --color-text-on-light: #2a1460;
+
+  /* Feedback */
+  --color-success: #3ddc6b;
+  --color-error: #ff5a6e;
+  --color-error-soft: rgba(255, 90, 110, 0.2);
+  --color-info-soft: rgba(183, 155, 255, 0.2);
+
+  /* Ludo players */
+  --color-player-red: #ff3b3b;
+  --color-player-red-dark: #b81d2c;
+  --color-player-green: #35d05a;
+  --color-player-green-dark: #13873a;
+  --color-player-yellow: #ffd21f;
+  --color-player-yellow-dark: #d38f00;
+  --color-player-blue: #2f8bff;
+  --color-player-blue-dark: #1650c9;
+
+  /* Mascot faces & dice */
+  --color-face-eye: #ffffff;
+  --color-face-pupil: #1c0f3d;
+  --color-face-cheek: rgba(255, 120, 150, 0.6);
+  --color-dice-face: #ffffff;
+  --color-dice-face-shade: #f1e9ff;
+  --color-dice-side: #d4c4ff;
+  --color-dice-pip: #e8283c;
+
+  /* Fonts: names must match the keys loaded in src/theme/fonts.ts */
+  --font-*: initial;
+  --font-display: 'LilitaOne_400Regular';
+  --font-sans: 'Nunito_600SemiBold';
+  --font-sans-bold: 'Nunito_700Bold';
+  --font-sans-extrabold: 'Nunito_800ExtraBold';
+  --font-sans-black: 'Nunito_900Black';
+
+  /* Type scale */
+  --text-*: initial;
+  --text-hero: 3rem;
+  --text-hero--line-height: 3.25rem;
+  --text-display: 2rem;
+  --text-display--line-height: 2.375rem;
+  --text-h1: 1.75rem;
+  --text-h1--line-height: 2.125rem;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.875rem;
+  --text-h3: 1.1875rem;
+  --text-h3--line-height: 1.5rem;
+  --text-body-lg: 1.0625rem;
+  --text-body-lg--line-height: 1.5rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.25rem;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-overline: 0.75rem;
+  --text-overline--line-height: 1rem;
+
+  /* Radii */
+  --radius-*: initial;
+  --radius-sm: 10px;
+  --radius-input: 16px;
+  --radius-button: 22px;
+  --radius-card: 30px;
+  --radius-card-inner: 26px;
+  --radius-full: 9999px;
+
+  /* Elevation & glow */
+  --shadow-*: initial;
+  --shadow-card: 0 18px 36px rgba(20, 6, 60, 0.5);
+  --shadow-soft: 0 8px 18px rgba(20, 6, 60, 0.35);
+  --shadow-glow-gold: 0 10px 28px rgba(255, 204, 34, 0.55);
+}
+
+/* Scene & surface gradients: use these utilities instead of composing gradient classes ad hoc. */
+@utility bg-gradient-sky {
+  @apply bg-linear-to-b from-sky-top via-sky to-sky-bottom;
+}
+
+@utility bg-gradient-royal {
+  @apply bg-linear-to-b from-royal-dark via-royal to-royal-light;
+}
+
+@utility bg-gradient-card {
+  @apply bg-linear-to-b from-card-top to-card-bottom;
+}
+
+@utility bg-gradient-gold-rim {
+  @apply bg-linear-to-b from-gold-light via-gold to-gold-dark;
+}
+
+@utility bg-gradient-gold {
+  @apply bg-linear-to-b from-gold-light to-gold;
+}
+
+@utility bg-gradient-royal-button {
+  @apply bg-linear-to-b from-royal-light to-royal;
+}
+
+@utility bg-gradient-light {
+  @apply bg-linear-to-b from-light to-dice-face-shade;
+}
+
+@utility bg-gradient-dice {
+  @apply bg-linear-to-br from-dice-face to-dice-face-shade;
+}
+
+@utility bg-gradient-gloss {
+  @apply bg-linear-to-b from-highlight to-transparent;
+}
+
+@utility bg-gradient-progress {
+  @apply bg-linear-to-r from-gold-light via-gold to-gold-dark;
+}

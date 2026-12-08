@@ -1,0 +1,530 @@
+
+---
+alwaysApply: true
+---
+
+# Ludo Game - Project-Wide Development Rules
+
+## 1. Project-Wide Standards
+
+- Treat this project as a production-ready multiplayer gaming application.
+- Write clean, maintainable, scalable, and well-tested code.
+- Follow the existing architecture and naming conventions.
+- Prefer explicit logic over unnecessary abstractions or magic values.
+- Build reusable, modular components across frontend and backend.
+- Avoid duplicate code and unnecessary dependencies.
+- Never introduce breaking changes without understanding their impact.
+- Do not create unnecessary files, folders, components, or abstractions.
+- Keep frontend, backend, database, and real-time game logic properly separated.
+- Understand the existing implementation before modifying it.
+
+---
+
+## 2. File Size & Modularization (STRICT)
+
+- ABSOLUTE FILE SIZE LIMIT: 1500 lines.
+- Never create or modify a file that exceeds 1500 lines.
+- At 1200 lines, proactively refactor the file.
+- Every file must have one clear responsibility.
+- Extract reusable components, hooks, services, utilities, and game logic into separate modules.
+- Avoid putting the entire game logic inside a single component.
+- Keep components focused and easy to maintain.
+- Large features must be divided into smaller, independent modules.
+
+---
+
+## 3. Technology Stack
+
+### Frontend
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Socket.IO Client
+
+### Backend
+- Node.js
+- Express.js
+- TypeScript
+- Socket.IO
+
+### Database & Services
+- Supabase PostgreSQL
+- Supabase Auth
+- Supabase JavaScript Client
+
+### Development
+- npm
+- Git
+- ESLint
+- TypeScript strict mode
+
+- Use the existing installed technology stack.
+- Do not introduce alternative libraries without a valid reason.
+- Keep dependencies minimal and avoid unnecessary packages.
+
+---
+
+## 4. UI/UX Design - CRITICAL PRIORITY
+
+The visual experience is one of the most important parts of this project.
+
+The application must look like a modern, premium, Gen-Z multiplayer gaming platform.
+
+### Overall Design Direction
+
+- Create a visually exciting, playful, modern, and premium gaming experience.
+- Take inspiration from modern mobile games, social gaming applications, and polished gaming dashboards.
+- The UI should immediately attract users when they open the application.
+- The interface should feel entertaining even before the user starts playing.
+- Avoid generic SaaS dashboard designs.
+- Avoid boring, traditional, or outdated Ludo interfaces.
+- Avoid excessive whitespace and unnecessarily empty screens.
+- Avoid overly childish cartoon styling.
+- Maintain a balance between playful gaming visuals and premium product quality.
+
+### Brand Identity
+
+- Establish a consistent visual identity throughout the application.
+- Use a cohesive color palette with vibrant accent colors.
+- Prefer rich backgrounds, tasteful gradients, subtle glows, and polished surfaces.
+- Use attractive typography with clear visual hierarchy.
+- Use rounded cards, buttons, panels, and interactive elements consistently.
+- Use subtle shadows, depth, highlights, and layered surfaces.
+- Avoid random colors and inconsistent styling.
+- Store design tokens in centralized theme files.
+- Never scatter hardcoded brand colors throughout components.
+
+### Color & Theme
+
+- Use a consistent global color system.
+- Use primary, secondary, accent, background, surface, text, success, warning, and error tokens.
+- Maintain sufficient contrast and readability.
+- Use vibrant colors strategically rather than making every element colorful.
+- Keep the Ludo player colors visually distinguishable:
+  - Red
+  - Green
+  - Yellow
+  - Blue
+- Ensure game tokens, board cells, indicators, and player states remain recognizable.
+
+### Typography
+
+- Use modern, readable fonts.
+- Establish consistent heading, subheading, label, and body text styles.
+- Use bold typography for important gaming actions and scores.
+- Avoid excessive font sizes and inconsistent font weights.
+
+### Icons & Illustrations
+
+- Prefer consistent icon libraries and custom illustrations.
+- Use high-quality game assets and illustrations.
+- Avoid mixing unrelated icon styles.
+- Icons and text must always align horizontally when displayed together.
+- Avoid emoji as replacements for important application icons.
+- Use decorative effects only when they improve the experience.
+
+---
+
+## 5. Screen Design Standards
+
+### Splash Screen
+
+- Create an impactful branded splash screen.
+- Include the game logo and memorable visual identity.
+- Use attractive Ludo-inspired illustrations, dice, and game tokens.
+- Use tasteful animations and transitions.
+- Make the first impression exciting and memorable.
+- Avoid plain logo-only splash screens.
+
+### Authentication Screens
+
+- Design login and registration screens with the same gaming identity.
+- Use attractive illustrations and visual elements.
+- Keep forms clean, simple, and easy to understand.
+- Include clear input labels, validation, and helpful error messages.
+- Make primary actions visually prominent.
+- Ensure mobile responsiveness.
+- Avoid generic authentication templates.
+
+### Home Screen / Lobby
+
+- Make the home screen engaging and interactive.
+- Clearly highlight:
+  - Play Now
+  - Create Room
+  - Join Room
+  - Play with Friends
+  - Game History
+  - Player Profile
+- Show relevant player information and game statistics.
+- Use attractive game cards, visual indicators, and engaging CTAs.
+- Prioritize the most important gaming action.
+
+### Ludo Game Screen
+
+- The actual game board must be visually polished and recognizable.
+- Preserve correct traditional Ludo board geometry and movement paths.
+- Use clear player colors and token positions.
+- Make the current player's turn immediately recognizable.
+- Make the dice interaction visually satisfying.
+- Display player avatars, names, and game status.
+- Show useful game information without overcrowding the board.
+- Add tasteful animations for dice rolls, token movements, captures, and winning.
+- Make the board responsive across mobile, tablet, and desktop.
+- Never sacrifice game-board usability for decorative styling.
+
+### General Interaction
+
+- Every interactive element must have meaningful behavior.
+- Provide hover, focus, active, disabled, and loading states where appropriate.
+- Use smooth and consistent transitions.
+- Avoid excessive animations that interfere with gameplay.
+- Add meaningful empty, loading, success, and error states.
+- Make the application intuitive without requiring users to learn complicated navigation.
+
+---
+
+## 6. Responsive Design
+
+- Mobile-first design is mandatory.
+- Support mobile, tablet, laptop, and desktop screen sizes.
+- Prevent horizontal overflow.
+- Keep important game controls accessible on mobile.
+- Maintain proper spacing and readable typography on smaller screens.
+- The game board must fit the available viewport.
+- Do not simply shrink desktop layouts to create mobile layouts.
+- Adapt navigation and component layouts appropriately for each screen size.
+- Support touch interactions with sufficiently large touch targets.
+
+---
+
+## 7. Frontend Architecture
+
+- Use reusable React components.
+- Keep pages separate from business logic.
+- Extract reusable logic into custom hooks.
+- Keep API communication inside dedicated API/service modules.
+- Keep Socket.IO communication inside dedicated socket services.
+- Separate game-state management from visual components.
+- Avoid unnecessary prop drilling.
+- Use centralized state management when application complexity requires it.
+- Avoid making components responsible for API calls, game rules, and UI rendering simultaneously.
+- Use proper loading, error, and empty states.
+- Clean up event listeners and socket subscriptions when components unmount.
+
+Suggested structure:
+
+client/
+  src/
+    assets/
+    components/
+      common/
+      game/
+      lobby/
+      auth/
+    pages/
+      auth/
+      lobby/
+      game/
+      profile/
+    hooks/
+    services/
+      api/
+      socket/
+    store/
+    types/
+    utils/
+    theme/
+
+Follow the existing project structure if it is already established.
+
+---
+
+## 8. TypeScript & Code Quality
+
+- TypeScript strict mode must remain enabled.
+- `any` is prohibited.
+- Use `unknown` when a value is genuinely unknown and narrow it before use.
+- Define reusable interfaces and types.
+- Avoid unnecessary type assertions.
+- Avoid implicit any.
+- Use meaningful variable and function names.
+- Avoid unused variables and dead code.
+- Keep functions small and focused.
+- Use discriminated unions for game states and player states where appropriate.
+- All new TypeScript code must pass type checking.
+- Run the appropriate typecheck command after modifying TypeScript code.
+- Fix all type errors before considering work complete.
+
+---
+
+## 9. Backend Architecture
+
+- Keep routes, controllers, services, repositories, and middleware separated.
+- Route handlers must not contain complex business logic.
+- Encapsulate database operations inside repositories or dedicated data-access modules.
+- Keep game rules separate from HTTP and Socket.IO handlers.
+- Validate all external inputs.
+- Use centralized error handling.
+- Never expose internal errors, database credentials, or sensitive implementation details.
+- Use environment variables for configuration.
+- Never hardcode secrets or API keys.
+- Protect sensitive endpoints with authentication and authorization.
+- Add rate limiting where appropriate.
+- Keep server-side validation authoritative.
+
+Suggested structure:
+
+server/
+  src/
+    config/
+    routes/
+    controllers/
+    services/
+    repositories/
+    middleware/
+    socket/
+    game/
+      engine/
+      rules/
+      state/
+    types/
+    utils/
+    validators/
+    server.ts
+    app.ts
+
+Follow the existing structure and avoid unnecessary restructuring.
+
+---
+
+## 10. Game Logic & Ludo Rules (CRITICAL)
+
+- All important game rules must be implemented and validated on the server.
+- Never trust the frontend for dice results, player turns, token positions, or winning conditions.
+- The server must be the source of truth for game state.
+- Keep game rules independent of UI components.
+- Make game logic deterministic and testable wherever possible.
+
+### Core Ludo Mechanics
+
+Implement and validate:
+
+- Four-player Ludo gameplay.
+- Player registration and turn order.
+- Dice rolling.
+- Token entry into the board.
+- Token movement.
+- Safe cells.
+- Token capture.
+- Extra turns according to configured rules.
+- Six-related rules.
+- Home entry.
+- Exact dice requirement for reaching home.
+- Winner detection.
+- Game completion.
+
+### Game State
+
+- Maintain a clear game-state model.
+- Track room ID, players, current turn, dice result, token positions, and game status.
+- Prevent invalid moves.
+- Prevent players from moving tokens during another player's turn.
+- Prevent duplicate dice rolls and duplicate moves.
+- Validate every move on the server.
+- Handle player disconnections and reconnections.
+- Maintain consistency between all connected players.
+
+### Testing
+
+- Test dice outcomes and token movement.
+- Test safe-cell and capture rules.
+- Test invalid moves.
+- Test turn transitions.
+- Test winning conditions.
+- Test simultaneous requests and duplicate actions.
+- Cover important edge cases.
+
+---
+
+## 11. Socket.IO & Multiplayer
+
+- Use Socket.IO for real-time communication.
+- Keep socket event names centralized.
+- Use typed socket event contracts.
+- Authenticate socket connections.
+- Validate every incoming socket event.
+- Verify that users are authorized to perform room actions.
+- Use server-authoritative game updates.
+- Never accept client-provided game outcomes as trusted data.
+- Handle connection failures and reconnections.
+- Handle player disconnections gracefully.
+- Prevent duplicate room memberships.
+- Synchronize game state between players.
+- Avoid unnecessary socket broadcasts.
+- Use room-specific events instead of broadcasting private game data globally.
+- Ensure that reconnecting players receive the latest valid game state.
+
+---
+
+## 12. Supabase & Database Standards
+
+- Use Supabase PostgreSQL as the primary database.
+- Keep database credentials in environment variables.
+- Never expose service-role keys to the frontend.
+- Use publishable keys for appropriate client-side operations.
+- Keep database access inside backend repositories/services when following the server-authoritative architecture.
+- Use typed database models.
+- Keep migrations organized and sequential.
+- Use clear table and column names.
+- Add appropriate primary keys, foreign keys, and indexes.
+- Avoid unnecessary duplicate data.
+- Design database relationships carefully before implementation.
+- Use transactions where multiple database operations must remain consistent.
+- Use Row Level Security for tables accessed directly through Supabase clients.
+- Never rely only on frontend authorization.
+- Keep game history and player statistics consistent.
+
+Potential core tables:
+
+- profiles
+- rooms
+- room_players
+- games
+- game_moves
+
+Do not create tables blindly. Review the required relationships and data model first.
+
+---
+
+## 13. Authentication & Security
+
+- Use Supabase Auth for user authentication.
+- Validate authentication tokens on the backend.
+- Protect private routes and socket connections.
+- Never trust user IDs supplied by the frontend without verification.
+- Validate all request bodies, query parameters, and socket payloads.
+- Prevent unauthorized room access.
+- Prevent users from joining private rooms without permission.
+- Never expose passwords, access tokens, service-role keys, or private credentials.
+- Store only necessary user information.
+- Use secure session handling.
+- Handle expired sessions and logout correctly.
+
+---
+
+## 14. API & Contracts
+
+- Use consistent REST API naming.
+- Use clear request and response structures.
+- Validate API inputs using a schema-validation library.
+- Define shared TypeScript types for API contracts.
+- Return appropriate HTTP status codes.
+- Keep error responses consistent.
+- Never return sensitive database or server information.
+- Document important endpoints in the existing README.
+
+---
+
+## 15. Performance & Optimization
+
+- Avoid unnecessary React re-renders.
+- Optimize expensive calculations only when needed.
+- Avoid unnecessary database queries.
+- Use pagination for large datasets.
+- Keep socket payloads small.
+- Avoid unnecessary real-time broadcasts.
+- Optimize game assets and images.
+- Lazy-load non-critical screens and assets when appropriate.
+- Keep animations smooth without blocking game interactions.
+- Ensure game state synchronization remains efficient.
+
+---
+
+## 16. Testing & Quality Standards
+
+- Add unit tests for game rules and utilities.
+- Add integration tests for APIs.
+- Test Socket.IO multiplayer interactions.
+- Test authentication and room permissions.
+- Test responsive layouts.
+- Test important user flows.
+- Run relevant test suites after changes.
+- Run typecheck after TypeScript changes.
+- Run lint checks after code modifications.
+- Resolve all new lint errors and warnings.
+- Never disable ESLint rules just to hide errors.
+- Never consider a feature complete if its critical behavior is untested.
+
+---
+
+## 17. Console Logs & Debugging
+
+- Do not leave unnecessary console statements in production code.
+- Remove temporary debugging logs after resolving issues.
+- Use structured logging for important backend events.
+- Never log passwords, tokens, API keys, or private user data.
+- Keep error logging useful and secure.
+- Avoid excessive logging during gameplay.
+
+---
+
+## 18. Comments & Documentation
+
+- Prefer self-documenting code.
+- Keep comments minimal.
+- Comments should explain why, not repeat what the code does.
+- Remove outdated comments when modifying existing code.
+- Update the existing README when significant features or architecture changes.
+- Document setup instructions and required environment variables.
+- Never commit real credentials or secrets.
+
+---
+
+## 19. Git & Development Workflow
+
+- Use meaningful commit messages.
+- Keep changes focused and reviewable.
+- Do not modify unrelated files.
+- Check existing implementation before replacing code.
+- Never delete existing functionality without understanding its purpose.
+- Verify builds and tests before handoff.
+- Keep `.env`, secrets, and local configuration out of Git.
+- Ensure `.gitignore` is configured correctly.
+
+---
+
+## 20. AI Development Instructions
+
+- Before implementing a feature, inspect the relevant existing files.
+- Understand the current architecture before making changes.
+- Do not assume that a file, function, component, or API exists.
+- Do not generate unnecessary boilerplate.
+- Do not rewrite working code without a valid reason.
+- Do not add dependencies without checking whether existing packages can solve the problem.
+- Make changes in small, logical steps.
+- Explain important architectural decisions briefly.
+- If a requirement is unclear, ask before making major assumptions.
+- Preserve existing functionality while implementing new features.
+- After implementation, verify the changed functionality and relevant tests.
+- Prioritize correctness, maintainability, security, and visual quality over speed.
+
+---
+
+## 21. Final Product Vision
+
+The final application should feel like a premium social gaming platform rather than just a Ludo board.
+
+Every screen should have its own visual personality while maintaining one consistent brand identity.
+
+Priorities:
+
+1. Exceptional UI/UX and first impressions.
+2. Smooth and enjoyable gameplay.
+3. Reliable real-time multiplayer experience.
+4. Secure and scalable backend architecture.
+5. Clean, reusable, maintainable code.
+6. Responsive mobile-first experience.
+
+The goal is to make users excited to open the application, invite friends, create rooms, and play again.
