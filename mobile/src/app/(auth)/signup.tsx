@@ -16,7 +16,7 @@ import { validateSignup, type SignupValues } from '@/utils/validation';
 
 const INITIAL_VALUES: SignupValues = {
   fullName: '',
-  identifier: '',
+  email: '',
   password: '',
   confirmPassword: '',
 };
@@ -63,18 +63,18 @@ export default function SignupScreen() {
         />
         <TextField
           ref={emailRef}
-          label="Email or Mobile Number"
+          label="Email"
           icon={Mail}
-          placeholder="Email or Mobile Number"
+          placeholder="Email"
           compact={compact}
-          value={values.identifier}
-          onChangeText={setField('identifier')}
-          error={errors.identifier}
+          value={values.email}
+          onChangeText={setField('email')}
+          error={errors.email}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="username"
-          textContentType="username"
+          autoComplete="email"
+          textContentType="emailAddress"
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
@@ -113,7 +113,6 @@ export default function SignupScreen() {
           onSubmitEditing={submit}
         />
       </View>
-
 
       <Button
         label="Create Account"

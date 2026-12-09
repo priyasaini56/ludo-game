@@ -7,7 +7,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CLIENT_DIR="${ROOT_DIR}/mobile"
-SERVER_DIR="${ROOT_DIR}/server"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -39,23 +38,20 @@ fi
 
 echo ""
 
-# Step 2: Backend build
-if [ ! -d "$SERVER_DIR" ]; then
-  echo -e "${RED}Server directory not found!${NC}"
-  exit 1
+# Step 2: Frontend typecheck (the backend is Supabase, so there is no server build any more)
+if [ -d "$CLIENT_DIR" ]; then
+  echo -e "${YELLOW}Step 2: Running frontend TypeScript check...${NC}"
+
+  cd "$CLIENT_DIR"
+
+  if ! npx tsc --noEmit; then
+    echo -e "${RED}Frontend typecheck failed!${NC}"
+    echo "Fix all TypeScript errors before committing."
+    exit 1
+  fi
+
+  echo -e "${GREEN}Frontend typecheck passed!${NC}"
 fi
-
-echo -e "${YELLOW}Step 2: Building backend...${NC}"
-
-cd "$SERVER_DIR"
-
-if ! npm run build; then
-  echo -e "${RED}Backend build failed!${NC}"
-  echo "Fix all TypeScript/build errors before committing."
-  exit 1
-fi
-
-echo -e "${GREEN}Backend build passed!${NC}"
 
 echo ""
 echo "======================================"

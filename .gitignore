@@ -9,9 +9,5 @@ coverage/
 *.log
 .DS_Store
 
-# Generated backend files
-server/dist/
-server/*.js
-server/*.js.map
-server/*.d.ts
-server/*.d.ts.map
+# Supabase CLI local state
+supabase/.temp/

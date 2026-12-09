@@ -15,7 +15,7 @@ import { logIn } from '@/services/auth-service';
 import { successFeedback } from '@/utils/vibration-feedback';
 import { validateLogin, type LoginValues } from '@/utils/validation';
 
-const INITIAL_VALUES: LoginValues = { identifier: '', password: '' };
+const INITIAL_VALUES: LoginValues = { email: '', password: '' };
 
 const FORGOT_PASSWORD_NOTICE = 'Password reset is coming soon.';
 
@@ -44,18 +44,18 @@ export default function LoginScreen() {
 
       <View className={compact ? 'gap-2.5' : 'gap-3'}>
         <TextField
-          label="Email or Mobile Number"
+          label="Email"
           icon={Mail}
-          placeholder="Email or Mobile Number"
+          placeholder="Email"
           compact={compact}
-          value={values.identifier}
-          onChangeText={setField('identifier')}
-          error={errors.identifier}
+          value={values.email}
+          onChangeText={setField('email')}
+          error={errors.email}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
-          autoComplete="username"
-          textContentType="username"
+          autoComplete="email"
+          textContentType="emailAddress"
           returnKeyType="next"
           submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
