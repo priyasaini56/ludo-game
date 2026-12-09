@@ -1,0 +1,177 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { Crown, Hourglass, LogOut, Play, Share2 } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Share, View } from 'react-native';
+
+import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
+import { PlaySetupLayout, SetupSection } from '@/components/play/play-setup-ui';
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import { FormMessage } from '@/components/ui/form-message';
+import { useThemeColor } from '@/hooks/use-theme-color';
+import { getCachedUser } from '@/services/auth-service';
+import {
+  fetchPlayers,
+  fetchRoom,
+  leaveRoom,
+  startRoomGame,
+  subscribeToRoom,
+  type Room,
+  type RoomPlayer,
+} from '@/services/room-service';
+
+const MIN_PLAYERS = 2;
+
+/** Waiting Room: share the code, watch friends join, and (host only) start the game. */
+export default function WaitingRoomScreen() {
+  const { roomId } = useLocalSearchParams<{ roomId: string }>();
+  const [room, setRoom] = useState<Room | null>(null);
+  const [players, setPlayers] = useState<RoomPlayer[]>([]);
+  const [closed, setClosed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const shades = usePlayerShades();
+  const gold = useThemeColor('--color-gold-light');
+  const myId = getCachedUser()?.id;
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchRoom(roomId), fetchPlayers(roomId)]).then(
+      ([loadedRoom, loadedPlayers]) => {
+        if (!active) return;
+        if (!loadedRoom) setClosed(true);
+        setRoom(loadedRoom);
+        setPlayers(loadedPlayers);
+      },
+      (caught: unknown) => active && setError(caught instanceof Error ? caught.message : 'Could not load the room.'),
+    );
+    const stop = subscribeToRoom(roomId, {
+      onRoom: (next) => active && setRoom(next),
+      onPlayers: (next) => active && setPlayers(next),
+      onClosed: () => active && setClosed(true),
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [roomId]);
+
+  // Everyone moves to the board as soon as the host deals the game.
+  useEffect(() => {
+    if (room && room.status !== 'waiting') router.replace({ pathname: '/game/[roomId]', params: { roomId: room.id } });
+  }, [room]);
+
+  const isHost = room !== null && room.hostId === myId;
+  const canStart = isHost && players.length >= MIN_PLAYERS && !busy;
+
+  const run = async (action: () => Promise<void>) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await action();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = () =>
+    void run(async () => {
+      if (room && !closed) await leaveRoom(room);
+      router.replace('/play/with-friends');
+    });
+
+  const shareInvite = () => {
+    if (!room) return;
+    void Share.share({ message: `Join my Ludo Arena room "${room.name}" with code ${room.code}` });
+  };
+
+  if (closed) {
+    return (
+      <PlaySetupLayout
+        icon={Hourglass}
+        title="Room Closed"
+        subtitle="The host closed this room."
+        onBack={() => router.replace('/play/with-friends')}
+        footer={<Button label="Back" onPress={() => router.replace('/play/with-friends')} fullWidth />}>
+        <AppText variant="body" tone="soft" align="center">
+          Create a new room or join another one.
+        </AppText>
+      </PlaySetupLayout>
+    );
+  }
+
+  return (
+    <PlaySetupLayout
+      icon={Hourglass}
+      title="Waiting Room"
+      subtitle={room ? room.name : 'Loading room…'}
+      onBack={leave}
+      footer={
+        <>
+          {isHost ? (
+            <Button
+              label="Start Game"
+              trailingIcon={Play}
+              onPress={() =>
+                room &&
+                void run(async () => {
+                  await startRoomGame(room);
+                  // Don't wait on Realtime to move the host to the board.
+                  const started = await fetchRoom(room.id);
+                  if (started) setRoom(started);
+                })
+              }
+              loading={busy}
+              disabled={!canStart}
+              fullWidth
+            />
+          ) : (
+            <AppText variant="caption" tone="soft" align="center">
+              Waiting for the host to start the game…
+            </AppText>
+          )}
+          <Button label="Leave Room" variant="outline" icon={<LogOut size={18} color={gold} />} onPress={leave} disabled={busy} fullWidth />
+        </>
+      }>
+      {!room ? (
+        error ? null : <ActivityIndicator color={gold} />
+      ) : (
+        <>
+          <SetupSection label="Room Code">
+            <View className="items-center gap-3 rounded-input border border-gold-line bg-input py-3">
+              <AppText variant="display" tone="gold" align="center" selectable accessibilityLabel={`Room code ${room.code.split('').join(' ')}`}>
+                {room.code}
+              </AppText>
+              <Button label="Share Invite" size="md" variant="outline" icon={<Share2 size={16} color={gold} />} onPress={shareInvite} />
+            </View>
+          </SetupSection>
+
+          <SetupSection label={`Players ${players.length}/${room.maxPlayers}`}>
+            <View className="gap-2">
+              {players.map((player) => (
+                <View key={player.userId} className="flex-row items-center gap-3 rounded-input border border-gold-faint bg-input px-3 py-2">
+                  <PawnIcon color={player.color} shades={shades} width={22} />
+                  <AppText variant="bodyStrong" className="flex-1" numberOfLines={1}>
+                    {player.name}
+                    {player.userId === myId ? ' (You)' : ''}
+                  </AppText>
+                  {player.userId === room.hostId && <Crown size={18} color={gold} />}
+                </View>
+              ))}
+              {Array.from({ length: Math.max(0, room.maxPlayers - players.length) }, (_, slot) => (
+                <View key={`open-${slot}`} className="items-center rounded-input border border-dashed border-gold-faint px-3 py-2.5">
+                  <AppText variant="caption" tone="muted">
+                    Waiting for player…
+                  </AppText>
+                </View>
+              ))}
+            </View>
+          </SetupSection>
+        </>
+      )}
+      {error && <FormMessage message={error} />}
+    </PlaySetupLayout>
+  );
+}

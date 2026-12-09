@@ -9,7 +9,6 @@ import {
   HomeTopBar,
   PromoCards,
   RewardsRow,
-  type GameMode,
   type PlayerStats,
   type Promo,
   type Reward,
@@ -35,14 +34,12 @@ const BANNER_TOP = 0.1;
 const NEW_PLAYER_STATS: PlayerStats = { level: 1, xp: 0, xpGoal: 1000, coins: 0, gems: 0 };
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<'online' | TopBarAction | GameMode | Promo | Reward, string> = {
+const COMING_SOON: Record<'online' | TopBarAction | Promo | Reward, string> = {
   online: 'Online matchmaking',
   coins: 'The coin store',
   gems: 'The diamond store',
   gifts: 'Gifts',
   notifications: 'Notifications',
-  friends: 'Play with Friends',
-  bot: 'Playing with AI',
   tournaments: 'Tournaments',
   season: 'The Season Pass',
   daily: 'Daily rewards',
@@ -123,7 +120,7 @@ export default function HomeScreen() {
               <FormMessage message={notice} tone="info" />
             </View>
           )}
-          <BottomNav active="home" onSelect={handleTabSelect} onPlay={() => announceComingSoon('online')} />
+          <BottomNav active="home" onSelect={handleTabSelect} onPlay={() => router.push('/play/game-modes')} />
         </View>
       }>
       <HomeTopBar name={user.name} stats={NEW_PLAYER_STATS} onAction={announceComingSoon} onLogOut={handleLogOut} />
@@ -133,7 +130,7 @@ export default function HomeScreen() {
         {heroWidth > 0 && <HomeHero width={heroWidth} onPlayOnline={() => announceComingSoon('online')} />}
       </View>
 
-      <GameModeGrid onSelect={announceComingSoon} />
+      <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/with-ai')} />
       <PromoCards seasonLevel={NEW_PLAYER_STATS.level} onSelect={announceComingSoon} />
       <RewardsRow onSelect={announceComingSoon} />
     </Screen>
