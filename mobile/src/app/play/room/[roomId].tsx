@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { getCachedUser } from '@/services/auth-service';
+import { rememberFriends } from '@/services/player-service';
 import {
   fetchPlayers,
   fetchRoom,
@@ -55,6 +56,13 @@ export default function WaitingRoomScreen() {
       stop();
     };
   }, [roomId]);
+
+  // Whoever shares a room with you shows up in your Friends list.
+  useEffect(() => {
+    rememberFriends(players).catch((caught: unknown) => {
+      if (__DEV__) console.warn('[room] could not save friends', caught);
+    });
+  }, [players]);
 
   // Everyone moves to the board as soon as the host deals the game.
   useEffect(() => {

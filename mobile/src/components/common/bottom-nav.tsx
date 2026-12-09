@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Gamepad2, House, User, Users, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +11,16 @@ import { pressScale } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
 export type NavTab = 'home' | 'games' | 'friends' | 'profile';
+
+const TAB_ROUTES = { games: '/history', friends: '/friends', profile: '/profile' } as const;
+
+/** Opens a tab. Tabs replace each other, so Back from any of them returns to home. */
+export function goToTab(tab: NavTab, from: NavTab): void {
+  if (tab === from) return;
+  if (tab === 'home') router.dismissTo('/home');
+  else if (from === 'home') router.push(TAB_ROUTES[tab]);
+  else router.replace(TAB_ROUTES[tab]);
+}
 
 interface TabItem {
   tab: NavTab;

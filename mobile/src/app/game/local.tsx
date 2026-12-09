@@ -7,6 +7,7 @@ import { PlaySetupLayout } from '@/components/play/play-setup-ui';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { parseLocalMatch, useLocalLudoGame, type LocalMatchConfig } from '@/hooks/use-local-ludo-game';
+import type { MatchInfo } from '@/services/player-service';
 
 const leaveToHome = () => router.replace('/home');
 
@@ -36,7 +37,16 @@ function LocalMatch({ config }: { config: LocalMatchConfig }) {
   const { restart, ...controller } = useLocalLudoGame(config.players, config.difficulty);
   const human = config.players.filter((player) => player.kind === 'human');
   const vsAi = human.length < config.players.length;
-  const modeLabel = vsAi ? `Vs AI · ${config.difficulty.charAt(0).toUpperCase()}${config.difficulty.slice(1)}` : 'Pass & Play';
+  const difficulty = `${config.difficulty.charAt(0).toUpperCase()}${config.difficulty.slice(1)}`;
+  const modeLabel = vsAi ? `Vs AI · ${difficulty}` : 'Pass & Play';
+  const bots = config.players.length - human.length;
+  const match = useMemo<MatchInfo>(
+    () =>
+      vsAi
+        ? { mode: 'with_ai', detail: `${bots} AI · ${difficulty}` }
+        : { mode: 'pass_and_play', detail: `${config.players.length} Players` },
+    [vsAi, bots, difficulty, config.players.length],
+  );
 
   return (
     <LudoGameView
@@ -45,6 +55,7 @@ function LocalMatch({ config }: { config: LocalMatchConfig }) {
       myColor={vsAi ? human[0]?.color : undefined}
       onExit={leaveToHome}
       onRestart={restart}
+      match={match}
     />
   );
 }

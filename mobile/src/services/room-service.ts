@@ -47,7 +47,7 @@ export function normalizeRoomCode(code: string): string {
   return code.replace(/\s/g, '').toUpperCase();
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 

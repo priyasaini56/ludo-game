@@ -16,6 +16,8 @@ export type TextVariant =
   | 'label'
   | 'caption'
   | 'title'
+  | 'fancyHero'
+  | 'pageTitle'
   | 'fancy'
   | 'fancySmall'
   | 'tiny'
@@ -47,6 +49,8 @@ const VARIANT_CLASSES: Record<TextVariant, string> = {
   label: 'font-sans-extrabold text-label',
   caption: 'font-sans-bold text-caption',
   title: 'font-sans-extrabold text-body',
+  fancyHero: 'font-fancy text-hero',
+  pageTitle: 'font-sans-extrabold text-h1',
   fancy: 'font-fancy text-h2',
   fancySmall: 'font-fancy text-title',
   tiny: 'font-sans-bold text-overline',

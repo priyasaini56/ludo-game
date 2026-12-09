@@ -37,6 +37,14 @@
   --color-burgundy: #861a2c;
   --color-burgundy-dark: #4c0d19;
 
+  /* Medal metals: second and third place on the leaderboard */
+  --color-silver-light: #eef3f8;
+  --color-silver: #a9bccf;
+  --color-silver-dark: #4f647a;
+  --color-bronze-light: #f4b06a;
+  --color-bronze: #c8722f;
+  --color-bronze-dark: #6b3110;
+
   /* Card faces */
   --color-navy-light: #173262;
   --color-navy: #0d1d3d;
@@ -205,6 +213,20 @@
 
 @utility bg-gradient-tile {
   @apply bg-linear-to-b from-navy-light to-navy-deep;
+}
+
+/* Victory screen: the winner's row glows gold from the centre out. */
+@utility bg-gradient-winner {
+  @apply bg-linear-to-r from-gold-deep via-gold-dark to-gold-deep;
+}
+
+/* Leaderboard podium: silver for second place, bronze for third (gold uses bg-gradient-gold-rim). */
+@utility bg-gradient-silver {
+  @apply bg-linear-to-b from-silver-light via-silver to-silver-dark;
+}
+
+@utility bg-gradient-bronze {
+  @apply bg-linear-to-b from-bronze-light via-bronze to-bronze-dark;
 }
 
 @utility bg-gradient-nav-active {

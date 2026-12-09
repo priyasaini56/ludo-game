@@ -21,7 +21,16 @@ export default function OnlineGameScreen() {
   if (state.status === 'ready' && state.room.game) {
     const myId = getCachedUser()?.id;
     const myColor = state.room.game.players.find((player) => player.userId === myId)?.color;
-    return (<LudoGameView controller={state.controller} modeLabel={`Online · ${state.room.name}`} myColor={myColor} onExit={leaveToHome} roomId={state.room.id} />);
+    return (
+      <LudoGameView
+        controller={state.controller}
+        modeLabel={`Online · ${state.room.name}`}
+        myColor={myColor}
+        onExit={leaveToHome}
+        roomId={state.room.id}
+        match={{ mode: 'with_friends', detail: `Room ${state.room.code}` }}
+      />
+    );
   }
 
   const problem =

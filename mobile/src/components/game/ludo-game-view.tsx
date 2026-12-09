@@ -39,6 +39,7 @@ import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-lu
 import { REACTION_SHOW_MS, useEmojiReactions, type ShownReaction } from '@/hooks/use-online-ludo-game';
 import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
+import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
 import { duration, enter, spring } from '@/theme/motion';
 import { REACTION_EMOJIS, type DiceValue, type PlayerColor, type ReactionEmoji } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -543,10 +544,12 @@ export interface LudoGameViewProps {
   onRestart?: () => void;
   /** Online games: the room, so emoji reactions reach the other players. */
   roomId?: string;
+  /** What kind of match this is, so the result is saved to the player's history when it ends. */
+  match?: MatchInfo;
 }
 
 /** The match screen: player badges around the board, whose turn it is, and the dice. */
-export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId }: LudoGameViewProps) {
+export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId, match }: LudoGameViewProps) {
   const { game } = controller;
   const [boardArea, setBoardArea] = useState({ width: 0, height: 0 });
   const [panel, setPanel] = useState<'rules' | 'leave' | null>(null);
@@ -557,6 +560,12 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   const vibration = useVibrationEnabled();
   const clock = useElapsed(game.startedAt, game.phase !== 'finished');
   useGameSounds(game, controller.rolling);
+  useSaveMatchResult(game, myColor, match);
+  // Friends see this player as "In Game" while the match screen is open.
+  useEffect(() => {
+    setPresenceStatus('in_game');
+    return () => setPresenceStatus('online');
+  }, []);
 
   const player = currentPlayer(game);
   // In Pass & Play everyone shares this phone, so any human turn is "ours".

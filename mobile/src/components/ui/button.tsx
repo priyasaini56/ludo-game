@@ -169,7 +169,7 @@ export function Button({
             {icon}
             {!iconOnly && (
               // Gold buttons always use the serif heading face; outline buttons keep the sans label.
-              <AppText variant={variant === 'gold' ? 'h3' : sizing.text} tone={style.tone}>
+              <AppText variant={variant === 'gold' ? 'h3' : sizing.text} tone={style.tone} numberOfLines={1} adjustsFontSizeToFit>
                 {label}
               </AppText>
             )}

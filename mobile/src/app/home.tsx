@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
-import { BottomNav, type NavTab } from '@/components/common/bottom-nav';
+import { BottomNav, goToTab } from '@/components/common/bottom-nav';
 import { HomeHero, heroWidthFor } from '@/components/home/home-arena';
 import {
   GameModeGrid,
@@ -17,7 +17,8 @@ import {
 import { FormMessage } from '@/components/ui/form-message';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { getCachedUser, logOut, restoreSession, type User } from '@/services/auth-service';
+import { getCachedUser, restoreSession, type User } from '@/services/auth-service';
+import { fetchMyRecord, goOnline, type PlayerRecord } from '@/services/player-service';
 
 const NOTICE_MS = 2500;
 const MAX_HERO_WIDTH = 420;
@@ -30,11 +31,13 @@ const HERO_SHARE_OF_SCREEN = 0.42;
 /** Top of the palace banners, as a fraction of screen height: they hang beside the logo. */
 const BANNER_TOP = 0.1;
 
-// The server doesn't track progress or a wallet yet, so every player starts from these honest defaults.
-const NEW_PLAYER_STATS: PlayerStats = { level: 1, xp: 0, xpGoal: 1000, coins: 0, gems: 0 };
+/** Wins and wallet for the top bar, from the player's saved totals (all zero until they load). */
+function toHomeStats(record: PlayerRecord | null): PlayerStats {
+  return { wins: record?.wins ?? 0, coins: record?.coins ?? 0, gems: record?.gems ?? 0 };
+}
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<'online' | TopBarAction | Promo | Reward, string> = {
+const COMING_SOON: Record<'online' | TopBarAction | Promo | Exclude<Reward, 'leaderboard'>, string> = {
   online: 'Online matchmaking',
   coins: 'The coin store',
   gems: 'The diamond store',
@@ -45,14 +48,8 @@ const COMING_SOON: Record<'online' | TopBarAction | Promo | Reward, string> = {
   daily: 'Daily rewards',
   missions: 'Missions',
   events: 'Events',
-  leaderboard: 'The leaderboard',
   shop: 'The shop',
   achievements: 'Achievements',
-};
-const TAB_NAMES: Record<Exclude<NavTab, 'home'>, string> = {
-  games: 'The Games tab',
-  friends: 'The Friends tab',
-  profile: 'Your profile',
 };
 
 /** Lobby shown after login or sign-up: player bar, the palace arena with Play Online, game modes, promos and rewards. */
@@ -60,6 +57,8 @@ export default function HomeScreen() {
   const [user, setUser] = useState<User | null>(getCachedUser);
   const [notice, setNotice] = useState<string | null>(null);
   const [heroSpace, setHeroSpace] = useState(0);
+  const [record, setRecord] = useState<PlayerRecord | null>(null);
+  const stats = toHomeStats(record);
   const { width, height } = useWindowDimensions();
   const spinnerColor = useThemeColor('--color-gold');
   const maxHeroWidth = Math.min(width - CONTENT_PADDING * 2, MAX_HERO_WIDTH);
@@ -81,6 +80,24 @@ export default function HomeScreen() {
     };
   }, [user]);
 
+  // Show this player as online to friends, and refresh wins and wallet whenever home comes back into view (e.g. after a game).
+  useEffect(() => {
+    if (user) goOnline(user.id);
+  }, [user]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!user) return;
+      let active = true;
+      fetchMyRecord().then(
+        (loaded) => active && setRecord(loaded),
+        () => undefined, // Keep the last numbers shown; the Profile page reports load errors.
+      );
+      return () => {
+        active = false;
+      };
+    }, [user]),
+  );
+
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), NOTICE_MS);
@@ -88,15 +105,7 @@ export default function HomeScreen() {
   }, [notice]);
 
   const announceComingSoon = (key: keyof typeof COMING_SOON) => setNotice(`${COMING_SOON[key]} is coming soon!`);
-  const handleTabSelect = (tab: NavTab) => {
-    if (tab !== 'home') setNotice(`${TAB_NAMES[tab]} is coming soon!`);
-  };
   const handleHeroLayout = (event: LayoutChangeEvent) => setHeroSpace(event.nativeEvent.layout.height);
-
-  const handleLogOut = async () => {
-    await logOut();
-    router.replace('/login');
-  };
 
   if (!user) {
     return (
@@ -120,10 +129,16 @@ export default function HomeScreen() {
               <FormMessage message={notice} tone="info" />
             </View>
           )}
-          <BottomNav active="home" onSelect={handleTabSelect} onPlay={() => router.push('/play/game-modes')} />
+          <BottomNav active="home" onSelect={(tab) => goToTab(tab, 'home')} onPlay={() => router.push('/play/game-modes')} />
         </View>
       }>
-      <HomeTopBar name={user.name} stats={NEW_PLAYER_STATS} onAction={announceComingSoon} onLogOut={handleLogOut} />
+      <HomeTopBar
+        name={user.name}
+        stats={stats}
+        onAction={announceComingSoon}
+        onOpenProfile={() => goToTab('profile', 'home')}
+        onOpenSettings={() => router.push('/settings')}
+      />
 
       {/* Whatever height is left after the fixed sections goes to the arena, so the screen never scrolls. */}
       <View className={fitsOnOneScreen ? 'flex-1 items-center justify-center' : 'items-center'} onLayout={handleHeroLayout}>
@@ -131,8 +146,8 @@ export default function HomeScreen() {
       </View>
 
       <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/with-ai')} />
-      <PromoCards seasonLevel={NEW_PLAYER_STATS.level} onSelect={announceComingSoon} />
-      <RewardsRow onSelect={announceComingSoon} />
+      <PromoCards onSelect={announceComingSoon} />
+      <RewardsRow onSelect={(reward) => (reward === 'leaderboard' ? router.push('/leaderboard') : announceComingSoon(reward))} />
     </Screen>
   );
 }
