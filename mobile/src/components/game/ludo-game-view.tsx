@@ -36,7 +36,7 @@ import {
   type LudoPlayer,
 } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
-import { REACTION_SHOW_MS, useEmojiReactions, type ShownReaction } from '@/hooks/use-online-ludo-game';
+import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReaction } from '@/hooks/use-online-ludo-game';
 import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
 import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
@@ -149,7 +149,8 @@ function Laurel({ mirrored = false }: { mirrored?: boolean }) {
   );
 }
 
-function PlayerBadge({ player, active, isYou }: { player: LudoPlayer | undefined; active: boolean; isYou: boolean }) {
+/** `away`: an online player who has stepped out of the game (they can rejoin). */
+function PlayerBadge({ player, active, isYou, away = false }: { player: LudoPlayer | undefined; active: boolean; isYou: boolean; away?: boolean }) {
   const [gold, soft] = useThemeColors(['--color-gold-light', '--color-text-soft']);
   if (!player) return <View className="flex-1" />;
   const initial = player.name.trim().charAt(0).toUpperCase() || '?';
@@ -159,6 +160,7 @@ function PlayerBadge({ player, active, isYou }: { player: LudoPlayer | undefined
       className={cn(
         'flex-1 flex-row items-center gap-2 rounded-full border bg-glass py-1 pr-2.5 pl-1',
         active ? cn(PLAYER_BORDER[player.color], 'border-2 shadow-glow-gold') : 'border-gold-faint',
+        away && 'opacity-60',
       )}
       style={{ height: BADGE_ROW_HEIGHT }}>
       <View className={cn('h-8 w-8 items-center justify-center rounded-full border-2', PLAYER_BORDER[player.color], PLAYER_FILL[player.color])}>
@@ -175,7 +177,15 @@ function PlayerBadge({ player, active, isYou }: { player: LudoPlayer | undefined
           </AppText>
         </View>
       </View>
-      {active && <Crown size={14} color={gold} fill={gold} />}
+      {away ? (
+        <View className="rounded-full border border-text-muted bg-pillar px-1.5">
+          <AppText variant="micro" tone="muted">
+            Away
+          </AppText>
+        </View>
+      ) : (
+        active && <Crown size={14} color={gold} fill={gold} />
+      )}
     </View>
   );
 }
@@ -546,21 +556,25 @@ export interface LudoGameViewProps {
   roomId?: string;
   /** What kind of match this is, so the result is saved to the player's history when it ends. */
   match?: MatchInfo;
+  /** Online games, host only: closes the room for everyone. Leaving otherwise keeps the seat for a rejoin. */
+  onCloseRoom?: () => void;
 }
 
 /** The match screen: player badges around the board, whose turn it is, and the dice. */
-export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId, match }: LudoGameViewProps) {
+export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId, match, onCloseRoom }: LudoGameViewProps) {
   const { game } = controller;
   const [boardArea, setBoardArea] = useState({ width: 0, height: 0 });
   const [panel, setPanel] = useState<'rules' | 'leave' | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const reactions = useEmojiReactions(roomId);
+  const present = useRoomPresence(roomId);
   const gold = useThemeColor('--color-gold-light');
   const muted = useSoundMuted();
   const vibration = useVibrationEnabled();
   const clock = useElapsed(game.startedAt, game.phase !== 'finished');
   useGameSounds(game, controller.rolling);
-  useSaveMatchResult(game, myColor, match);
+  // Leaving an AI game part-way counts as "left"; online players can rejoin, so leaving there isn't saved.
+  useSaveMatchResult(game, myColor, match, match?.mode === 'with_ai');
   // Friends see this player as "In Game" while the match screen is open.
   useEffect(() => {
     setPresenceStatus('in_game');
@@ -574,6 +588,9 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   // The board takes all the room left between the race panel and the bottom dock, minus a badge row above and below.
   const boardSize = Math.floor(Math.min(boardArea.width, boardArea.height - 2 * (BADGE_ROW_HEIGHT + BADGE_ROW_GAP), MAX_BOARD_SIZE));
   const byColor = (color: PlayerColor) => game.players.find((candidate) => candidate.color === color);
+  /** Online players who are seated but not on the board right now. */
+  const myUserId = myColor ? byColor(myColor)?.userId : undefined;
+  const isAway = (userId: string | undefined) => present !== null && userId !== undefined && userId !== myUserId && !present.has(userId);
   const moment = momentFor(game);
   /** How long the token from the latest move is still walking. */
   const walkMs = stepsJustWalked(game) * duration.tokenStep;
@@ -584,7 +601,12 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
     return () => clearTimeout(timer);
   }, [game.phase, game.startedAt, walkMs]);
   const badge = (color: PlayerColor) => (
-    <PlayerBadge player={byColor(color)} active={game.phase !== 'finished' && player.color === color} isYou={myColor === color} />
+    <PlayerBadge
+      player={byColor(color)}
+      active={game.phase !== 'finished' && player.color === color}
+      isYou={myColor === color}
+      away={isAway(byColor(color)?.userId)}
+    />
   );
 
   // No need to tap when the roll leaves only one real choice: play it after a short pause.
@@ -712,10 +734,15 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
               Leave the Game?
             </AppText>
             <AppText variant="body" tone="soft" align="center">
-              Your progress in this match will be lost.
+              {roomId
+                ? 'Your seat stays yours. Come back any time from With Friends → Your Rooms.'
+                : 'Your progress in this match will be lost.'}
             </AppText>
             <Button label="Keep Playing" size="md" onPress={() => setPanel(null)} />
-            <Button label="Leave" size="md" variant="outline" icon={<X size={18} color={gold} />} onPress={onExit} />
+            <Button label={roomId ? 'Leave for Now' : 'Leave'} size="md" variant="outline" icon={<X size={18} color={gold} />} onPress={onExit} />
+            {onCloseRoom && (
+              <Button label="Close Room for Everyone" size="md" variant="outline" icon={<LogOut size={18} color={gold} />} onPress={onCloseRoom} />
+            )}
           </Overlay>
         )}
       </Screen>

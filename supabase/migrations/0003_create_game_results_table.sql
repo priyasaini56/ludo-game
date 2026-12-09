@@ -7,7 +7,7 @@ create table game_results (
   mode text not null check (mode in ('pass_and_play', 'with_ai', 'with_friends')),
   detail text not null,
   player_count smallint not null check (player_count between 2 and 4),
-  outcome text not null check (outcome in ('won', 'lost', 'played')),
+  outcome text not null check (outcome in ('won', 'lost', 'played', 'left')),
   place smallint check (place between 1 and 4),
   winner_name text not null,
   score integer not null default 0,

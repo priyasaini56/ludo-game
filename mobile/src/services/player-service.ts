@@ -81,19 +81,21 @@ export interface PlayerRecord {
   matches: number;
   wins: number;
   losses: number;
+  /** Games left before they finished (With AI, or a host closing their room mid-game). */
+  exits: number;
   captures: number;
   bestScore: number;
 }
 
-const STATS_COLUMNS = 'user_id, name, coins, gems, matches, wins, losses, captures, best_score';
+const STATS_COLUMNS = 'user_id, name, coins, gems, matches, wins, losses, exits, captures, best_score';
 
 export function emptyRecord(user: Pick<User, 'id' | 'name'>): PlayerRecord {
-  return { userId: user.id, name: user.name, coins: 0, gems: 0, matches: 0, wins: 0, losses: 0, captures: 0, bestScore: 0 };
+  return { userId: user.id, name: user.name, coins: 0, gems: 0, matches: 0, wins: 0, losses: 0, exits: 0, captures: 0, bestScore: 0 };
 }
 
-/** Wins out of the games that can be won or lost (Pass & Play has no "you"). */
-export function winRate(record: Pick<PlayerRecord, 'wins' | 'losses'>): number {
-  const decided = record.wins + record.losses;
+/** Wins out of the games that were yours to win (Pass & Play has no "you"). Leaving a game counts against it. */
+export function winRate(record: Pick<PlayerRecord, 'wins' | 'losses' | 'exits'>): number {
+  const decided = record.wins + record.losses + record.exits;
   return decided > 0 ? record.wins / decided : 0;
 }
 
@@ -107,6 +109,7 @@ function toRecord(row: unknown): PlayerRecord | null {
     matches: numberOr(row.matches),
     wins: numberOr(row.wins),
     losses: numberOr(row.losses),
+    exits: numberOr(row.exits),
     captures: numberOr(row.captures),
     bestScore: numberOr(row.best_score),
   };
@@ -121,6 +124,7 @@ function toRecordRow(record: PlayerRecord) {
     matches: record.matches,
     wins: record.wins,
     losses: record.losses,
+    exits: record.exits,
     captures: record.captures,
     best_score: record.bestScore,
     updated_at: new Date().toISOString(),
@@ -140,7 +144,8 @@ export async function fetchMyRecord(): Promise<PlayerRecord> {
 // ---------------------------------------------------------------------------------------------------------
 
 export type MatchMode = 'pass_and_play' | 'with_ai' | 'with_friends';
-export type MatchOutcome = 'won' | 'lost' | 'played';
+/** 'played': a Pass & Play game; 'left': the player left before the end. */
+export type MatchOutcome = 'won' | 'lost' | 'played' | 'left';
 
 /** How the game screen describes the match it is playing, so the result can be saved. */
 export interface MatchInfo {
@@ -171,7 +176,7 @@ const RESULT_COLUMNS =
 export const HISTORY_PAGE_SIZE = 8;
 
 const MATCH_MODES: readonly string[] = ['pass_and_play', 'with_ai', 'with_friends'];
-const MATCH_OUTCOMES: readonly string[] = ['won', 'lost', 'played'];
+const MATCH_OUTCOMES: readonly string[] = ['won', 'lost', 'played', 'left'];
 
 function toResult(row: unknown): MatchResult | null {
   if (!isRecord(row)) return null;
@@ -220,19 +225,19 @@ export async function fetchHistory(filter: HistoryFilter, page: number): Promise
 }
 
 /**
- * Saves a finished game for the signed-in player and adds it to their totals. Safe to call more than once
- * for the same game: the second save is refused by the database and the totals are left alone.
+ * Saves a game for the signed-in player and adds it to their totals: a finished game with its result, or with
+ * `left` a game they quit before the end (no rewards, counted as left). Safe to call more than once for the
+ * same game: the second save is refused by the database and the totals are left alone.
  */
-async function saveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo): Promise<void> {
+async function saveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo, left = false): Promise<void> {
   const user = await requireUser();
   const standings = rankPlayers(game);
-  const winner = standings[0].player;
   const mine = myColor === undefined ? undefined : standings.find((standing) => standing.player.color === myColor);
-  const outcome: MatchOutcome = !mine ? 'played' : mine.rank === 1 ? 'won' : 'lost';
-  // Pass & Play is everyone on one phone, so nobody in it is "you" and it earns nothing.
-  const rewards = mine ? rewardsForPlace(mine.rank) : NO_REWARDS;
+  const outcome: MatchOutcome = left ? 'left' : !mine ? 'played' : mine.rank === 1 ? 'won' : 'lost';
+  // Pass & Play is everyone on one phone, so nobody in it is "you" and it earns nothing; leaving earns nothing.
+  const rewards = mine && !left ? rewardsForPlace(mine.rank) : NO_REWARDS;
   const captures = mine?.player.captures ?? 0;
-  const score = mine?.score ?? 0;
+  const score = left ? 0 : (mine?.score ?? 0);
 
   const { error } = await supabase.from('game_results').insert({
     user_id: user.id,
@@ -241,8 +246,8 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
     detail: match.detail,
     player_count: game.players.length,
     outcome,
-    place: mine?.rank ?? null,
-    winner_name: winner.name,
+    place: left ? null : (mine?.rank ?? null),
+    winner_name: left ? '' : standings[0].player.name,
     score,
     coins: rewards.coins,
     gems: rewards.gems,
@@ -261,6 +266,7 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
     matches: before.matches + 1,
     wins: before.wins + (outcome === 'won' ? 1 : 0),
     losses: before.losses + (outcome === 'lost' ? 1 : 0),
+    exits: before.exits + (outcome === 'left' ? 1 : 0),
     captures: before.captures + captures,
     bestScore: Math.max(before.bestScore, score),
   };
@@ -268,16 +274,50 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
   if (saved.error) failWith(saved.error);
 }
 
-/** Saves the match once, as soon as it finishes. Failures are only logged: they must not spoil the victory screen. */
-export function useSaveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo | undefined): void {
+function logSaveError(error: unknown) {
+  if (__DEV__) console.warn('[player] could not save the result', error);
+}
+
+/** Whether leaving this game now should be saved as "left": it was under way, unfinished, and had a "you". */
+function isUnfinished(game: LudoGame | null, myColor: string | undefined): game is LudoGame {
+  return game !== null && myColor !== undefined && game.phase !== 'finished' && game.lastRoll !== null;
+}
+
+/**
+ * Saves a game the player is quitting before the end as "left" (e.g. a host closing their room mid-game).
+ * Does nothing for a finished game, one nobody has rolled in yet, or Pass & Play.
+ */
+export function saveLeftMatch(game: LudoGame | null, myColor: string | undefined, match: MatchInfo): void {
+  if (match.mode === 'pass_and_play' || !isUnfinished(game, myColor)) return;
+  saveMatchResult(game, myColor, match, true).catch(logSaveError);
+}
+
+/**
+ * Saves the match once, as soon as it finishes. With `saveOnLeave` (games against the AI), closing the
+ * screen mid-game, by the Leave button or the phone's back button, saves it as "left".
+ * Failures are only logged: they must not spoil the victory screen.
+ */
+export function useSaveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo | undefined, saveOnLeave = false): void {
   const savedKey = useRef<number | null>(null);
   useEffect(() => {
     if (!match || game.phase !== 'finished' || savedKey.current === game.startedAt) return;
     savedKey.current = game.startedAt;
-    saveMatchResult(game, myColor, match).catch((error: unknown) => {
-      if (__DEV__) console.warn('[player] could not save the result', error);
-    });
+    saveMatchResult(game, myColor, match).catch(logSaveError);
   }, [game, myColor, match]);
+
+  // The latest values, for the leave check when the screen closes.
+  const latest = useRef({ game, myColor, match });
+  useEffect(() => {
+    latest.current = { game, myColor, match };
+  });
+  useEffect(() => {
+    if (!saveOnLeave) return;
+    const current = latest;
+    return () => {
+      const { game: lastGame, myColor: lastColor, match: lastMatch } = current.current;
+      if (lastMatch) saveLeftMatch(lastGame, lastColor, lastMatch);
+    };
+  }, [saveOnLeave]);
 }
 
 // ---------------------------------------------------------------------------------------------------------

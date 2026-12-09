@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Crown, Hourglass, LogOut, Play, Share2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Share, View } from 'react-native';
+import { ActivityIndicator, Alert, Share, View } from 'react-native';
 
 import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
 import { PlaySetupLayout, SetupSection } from '@/components/play/play-setup-ui';
@@ -9,17 +9,19 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useRoomPresence } from '@/hooks/use-online-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
 import { rememberFriends } from '@/services/player-service';
 import {
   fetchPlayers,
   fetchRoom,
-  leaveRoom,
+  exitRoom,
   startRoomGame,
   subscribeToRoom,
   type Room,
   type RoomPlayer,
 } from '@/services/room-service';
+import { cn } from '@/utils/class-names';
 
 const MIN_PLAYERS = 2;
 
@@ -34,6 +36,9 @@ export default function WaitingRoomScreen() {
   const shades = usePlayerShades();
   const gold = useThemeColor('--color-gold-light');
   const myId = getCachedUser()?.id;
+  const present = useRoomPresence(roomId);
+  /** Seated, but not on the room's screens right now. */
+  const isAway = (userId: string) => present !== null && userId !== myId && !present.has(userId);
 
   useEffect(() => {
     let active = true;
@@ -84,11 +89,26 @@ export default function WaitingRoomScreen() {
     }
   };
 
-  const leave = () =>
+  // Going back keeps your seat: the room waits in "Your Rooms" until its host closes it.
+  const stepAway = () => router.replace('/play/with-friends');
+
+  // Exiting for good: the host closes the room for everyone, anyone else gives up their seat.
+  const exit = () =>
     void run(async () => {
-      if (room && !closed) await leaveRoom(room);
+      if (room && !closed) await exitRoom(room);
       router.replace('/play/with-friends');
     });
+
+  const confirmExit = () => {
+    if (!isHost) {
+      exit();
+      return;
+    }
+    Alert.alert('Close this room?', 'Everyone in it will be sent out, and the code will stop working.', [
+      { text: 'Keep Room', style: 'cancel' },
+      { text: 'Close Room', style: 'destructive', onPress: exit },
+    ]);
+  };
 
   const shareInvite = () => {
     if (!room) return;
@@ -115,7 +135,7 @@ export default function WaitingRoomScreen() {
       icon={Hourglass}
       title="Waiting Room"
       subtitle={room ? room.name : 'Loading room…'}
-      onBack={leave}
+      onBack={stepAway}
       footer={
         <>
           {isHost ? (
@@ -140,7 +160,17 @@ export default function WaitingRoomScreen() {
               Waiting for the host to start the game…
             </AppText>
           )}
-          <Button label="Leave Room" variant="outline" icon={<LogOut size={18} color={gold} />} onPress={leave} disabled={busy} fullWidth />
+          <Button
+            label={isHost ? 'Close Room' : 'Leave Room'}
+            variant="outline"
+            icon={<LogOut size={18} color={gold} />}
+            onPress={confirmExit}
+            disabled={busy || !room}
+            fullWidth
+          />
+          <AppText variant="micro" tone="muted" align="center">
+            Going back keeps your seat. Rejoin any time from With Friends.
+          </AppText>
         </>
       }>
       {!room ? (
@@ -159,12 +189,21 @@ export default function WaitingRoomScreen() {
           <SetupSection label={`Players ${players.length}/${room.maxPlayers}`}>
             <View className="gap-2">
               {players.map((player) => (
-                <View key={player.userId} className="flex-row items-center gap-3 rounded-input border border-gold-faint bg-input px-3 py-2">
+                <View
+                  key={player.userId}
+                  className={cn('flex-row items-center gap-3 rounded-input border border-gold-faint bg-input px-3 py-2', isAway(player.userId) && 'opacity-60')}>
                   <PawnIcon color={player.color} shades={shades} width={22} />
                   <AppText variant="bodyStrong" className="flex-1" numberOfLines={1}>
                     {player.name}
                     {player.userId === myId ? ' (You)' : ''}
                   </AppText>
+                  {isAway(player.userId) && (
+                    <View className="rounded-full border border-text-muted bg-pillar px-2">
+                      <AppText variant="micro" tone="muted">
+                        Away
+                      </AppText>
+                    </View>
+                  )}
                   {player.userId === room.hostId && <Crown size={18} color={gold} />}
                 </View>
               ))}

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { CalendarDays, ChevronLeft, ChevronRight, CircleX, Crown, Gamepad2, Handshake, History, Trophy, Users, type LucideIcon } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleX, Crown, Gamepad2, Handshake, History, LogOut, Trophy, Users, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -45,6 +45,7 @@ const OUTCOME_BADGE: Record<MatchOutcome, { label: string; className: string; ic
   won: { label: 'Won', className: 'border-success bg-emerald', icon: Trophy },
   lost: { label: 'Lost', className: 'border-error bg-burgundy', icon: CircleX },
   played: { label: 'Played', className: 'border-text-muted bg-pillar', icon: Handshake },
+  left: { label: 'Left', className: 'border-bronze-light bg-bronze-dark', icon: LogOut },
 };
 
 // ---------------------------------------------------------------------------------------------------------
@@ -108,12 +109,13 @@ function SummaryItem({ icon: Icon, value, label, color, divider = true }: {
 }
 
 function SummaryCard({ record }: { record: PlayerRecord }) {
-  const [gold, success, error] = useThemeColors(['--color-gold-light', '--color-success', '--color-error']);
+  const [gold, success, error, bronze] = useThemeColors(['--color-gold-light', '--color-success', '--color-error', '--color-bronze-light']);
   return (
     <Animated.View entering={enter.fadeUp(0)} className="flex-row items-center rounded-card border border-gold-line bg-gradient-glass px-1.5 py-3 shadow-card">
       <SummaryItem icon={Trophy} value={record.matches} label="Total Games" color={gold} />
       <SummaryItem icon={Crown} value={record.wins} label="Wins" color={success} />
       <SummaryItem icon={CircleX} value={record.losses} label="Losses" color={error} />
+      <SummaryItem icon={LogOut} value={record.exits} label="Left" color={bronze} />
       <View className="items-center pl-1.5">
         <WinRateRing rate={winRate(record)} />
       </View>
@@ -224,7 +226,7 @@ function MatchCard({ result, index }: { result: MatchResult; index: number }) {
           </View>
         ) : (
           <AppText variant="micro" tone="muted" numberOfLines={1}>
-            {result.winnerName} won
+            {result.outcome === 'left' ? 'Left before the end' : `${result.winnerName} won`}
           </AppText>
         )}
       </View>
@@ -305,6 +307,7 @@ const EMPTY_TEXT: Record<HistoryFilter, { title: string; message: string }> = {
   won: { title: 'No wins yet', message: 'Your victories will show up here. Go get the first one!' },
   lost: { title: 'No losses', message: 'Not a single defeat so far. Keep it that way!' },
   played: { title: 'No Pass & Play games', message: 'Games played together on this phone show up here.' },
+  left: { title: 'No games left early', message: 'You have finished every game you started. Nice!' },
 };
 
 /** One page of one filter's games. Keyed by both, so each page loads (and animates in) fresh. */
@@ -339,12 +342,13 @@ export default function GameHistoryScreen() {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [page, setPage] = useState(0);
   const record = useLoadable(fetchMyRecord);
-  const [gold, error] = useThemeColors(['--color-gold-light', '--color-error']);
+  const [gold, error, bronze] = useThemeColors(['--color-gold-light', '--color-error', '--color-bronze-light']);
 
   const filters: readonly PillOption<HistoryFilter>[] = [
     { value: 'all', label: 'All Games' },
     { value: 'won', label: 'Wins', icon: Trophy, iconColor: gold },
     { value: 'lost', label: 'Losses', icon: CircleX, iconColor: error },
+    { value: 'left', label: 'Left', icon: LogOut, iconColor: bronze },
   ];
   const changeFilter = (next: HistoryFilter) => {
     setFilter(next);

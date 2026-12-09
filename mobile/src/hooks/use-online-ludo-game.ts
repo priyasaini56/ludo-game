@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { currentPlayer, moveToken, randomDiceValue, rollDice, type LudoGame } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
-import { fetchRoom, joinReactions, saveGameState, subscribeToRoom, type ReactionChannel, type Room } from '@/services/room-service';
+import { fetchRoom, joinReactions, joinRoomPresence, saveGameState, subscribeToRoom, type ReactionChannel, type Room } from '@/services/room-service';
 import type { PlayerColor, Reaction, ReactionEmoji } from '@/types/game';
 
 export type OnlineGameState =
@@ -86,6 +86,20 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
       },
     },
   };
+}
+
+/**
+ * Ids of the room's players who are on its screens right now (this player included), or null until the first
+ * update arrives, so nobody is wrongly shown as away while it connects.
+ */
+export function useRoomPresence(roomId: string | undefined): ReadonlySet<string> | null {
+  const [present, setPresent] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    const userId = getCachedUser()?.id;
+    if (!roomId || !userId) return;
+    return joinRoomPresence(roomId, userId, setPresent);
+  }, [roomId]);
+  return present;
 }
 
 /** How long a reaction stays over its player's corner. */

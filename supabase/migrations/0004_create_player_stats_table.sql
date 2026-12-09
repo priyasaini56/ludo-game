@@ -7,6 +7,7 @@ create table player_stats (
   matches integer not null default 0,
   wins integer not null default 0,
   losses integer not null default 0,
+  exits integer not null default 0,
   captures integer not null default 0,
   best_score integer not null default 0,
   updated_at timestamptz not null default now()
