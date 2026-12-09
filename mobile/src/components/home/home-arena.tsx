@@ -77,7 +77,7 @@ function Laurel({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** Emerald panel in a polished gold frame: the main way into an online match. */
+/** Burgundy panel in a polished gold frame: the main way into a match, against the AI. */
 function PlayOnlinePanel({ onPress }: { onPress: () => void }) {
   const [gold, arrow] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
 
@@ -88,7 +88,7 @@ function PlayOnlinePanel({ onPress }: { onPress: () => void }) {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel="Play Online"
-        accessibilityHint="Match with players worldwide"
+        accessibilityHint="Play a match against the AI"
         className="-mx-1.5 flex-1">
         <View className="rounded-card bg-gradient-gold-rim p-0.5 shadow-glow-gold" style={{ height: PLAY_PANEL_HEIGHT }}>
           <View className="flex-1 flex-row items-center gap-2 overflow-hidden rounded-card-inner border border-gold-dark bg-gradient-play px-3">
@@ -96,10 +96,10 @@ function PlayOnlinePanel({ onPress }: { onPress: () => void }) {
             <Zap size={30} color={gold} fill={gold} strokeWidth={1.2} />
             <View className="flex-1 items-center">
               <AppText variant="fancy" tone="heading" numberOfLines={1} raised>
-                Play Online
+                Play With AI
               </AppText>
               <AppText variant="caption" tone="soft" numberOfLines={1}>
-                Match with players worldwide
+                Challenge the AI
               </AppText>
             </View>
             <View className="h-9 w-9 items-center justify-center rounded-full border border-gold-pale bg-gradient-gold">

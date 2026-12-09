@@ -1,8 +1,6 @@
 import {
   Bell,
-  Bot,
   CalendarCheck,
-  CalendarDays,
   ChartNoAxesColumnIncreasing,
   ChevronRight,
   Crown,
@@ -10,17 +8,14 @@ import {
   Gift,
   Plus,
   Settings,
-  Shield,
+  Smartphone,
   Store,
-  Target,
   Trophy,
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -167,49 +162,73 @@ export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSetting
   );
 }
 
-/** Folded ribbon tucked over a card's top-left corner. */
-function CornerRibbon({ color }: { color: ColorToken }) {
-  const [fill, fold] = useThemeColors([color, '--color-navy-deep']);
-  return (
-    <View pointerEvents="none" className="absolute -top-px -left-px">
-      <Svg width={34} height={34} viewBox="0 0 34 34">
-        <Path d="M0 0 H30 L0 30 Z" fill={fill} />
-        <Path d="M0 30 L6 24 V34 Z" fill={fold} opacity={0.6} />
-        <Path d="M4 4 H20 L4 20 Z" fill={fold} opacity={0.18} />
-      </Svg>
-    </View>
-  );
-}
+export type GameMode = 'friends' | 'pass-and-play';
 
-export type GameMode = 'friends' | 'bot';
-
-const GAME_MODES: readonly { mode: GameMode; label: string; icon: LucideIcon; face: string; border: string; accent: ColorToken }[] = [
-  { mode: 'friends', label: 'Play with\nFriends', icon: Users, face: 'bg-gradient-mode-friends', border: 'border-mode-blue', accent: '--color-mode-blue' },
-  { mode: 'bot', label: 'Play with\nAI', icon: Bot, face: 'bg-gradient-mode-bot', border: 'border-mode-green', accent: '--color-mode-green' },
+const GAME_MODES: readonly {
+  mode: GameMode;
+  title: string;
+  tagline: string;
+  icon: LucideIcon;
+  face: string;
+  line: string;
+  accent: ColorToken;
+}[] = [
+  {
+    mode: 'friends',
+    title: 'Play with\nFriends',
+    tagline: 'Private room',
+    icon: Users,
+    face: 'bg-gradient-mode-friends',
+    line: 'bg-mode-blue',
+    accent: '--color-mode-blue',
+  },
+  {
+    mode: 'pass-and-play',
+    title: 'Pass &\nPlay',
+    tagline: 'One phone',
+    icon: Smartphone,
+    face: 'bg-gradient-mode-local',
+    line: 'bg-mode-green',
+    accent: '--color-mode-green',
+  },
 ];
 
-function GameModeCard({ label, icon: Icon, face, border, accent, onPress }: (typeof GAME_MODES)[number] & { onPress: () => void }) {
+/** A mode tile: gold-ringed icon medallion, two-line title with a short tagline, and a gold arrow. */
+function GameModeCard({ title, tagline, icon: Icon, face, line, accent, onPress }: (typeof GAME_MODES)[number] & { onPress: () => void }) {
   const iconColor = useThemeColor(accent);
   return (
-    <BouncyPressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label.replace('\n', ' ')} className="flex-1">
-      <View className={cn('h-19.5 overflow-hidden rounded-input border shadow-soft', face, border)}>
+    <BouncyPressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title.replace('\n', ' ')} accessibilityHint={tagline} className="flex-1">
+      <View className={cn('h-20 flex-row items-center gap-1.5 overflow-hidden rounded-input border border-gold-line pr-1 pl-1.5 shadow-soft', face)}>
         <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-10" />
-        <CornerRibbon color={accent} />
-        <View className="flex-1 flex-row items-center justify-center gap-1.5 px-2 pb-1">
-          <Icon size={22} color={iconColor} strokeWidth={2.2} />
-          <AppText variant="caption" numberOfLines={2} className="shrink font-sans-extrabold">
-            {label}
+        <View pointerEvents="none" className={cn('absolute inset-x-3 top-0 h-0.5 rounded-full', line)} />
+        {/* A large faint copy of the icon fills the corner so the tile doesn't feel empty. */}
+        <View pointerEvents="none" className="absolute -right-2 -bottom-4 opacity-15">
+          <Icon size={68} color={iconColor} strokeWidth={1.4} />
+        </View>
+
+        <View className="h-10 w-10 rounded-full bg-gradient-gold-rim p-0.5 shadow-glow-gold">
+          <View className="flex-1 items-center justify-center rounded-full border border-gold-deep bg-navy-deep">
+            <Icon size={19} color={iconColor} strokeWidth={2.4} />
+          </View>
+        </View>
+
+        {/* Shrinks to fit rather than cutting off on narrow phones. */}
+        <View className="min-w-0 flex-1">
+          <AppText variant="label" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {title}
+          </AppText>
+          <AppText variant="micro" tone="soft" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {tagline}
           </AppText>
         </View>
-        <View className="absolute right-1.5 bottom-1.5">
-          <GoldChevron size={20} />
-        </View>
+
+        <GoldChevron size={20} />
       </View>
     </BouncyPressable>
   );
 }
 
-/** The other ways to start a game besides online matchmaking: with friends or against the AI. */
+/** The other ways to start a game besides online matchmaking: a room with friends, or Pass & Play on one phone. */
 export function GameModeGrid({ onSelect }: { onSelect: (mode: GameMode) => void }) {
   return (
     <Animated.View entering={enter.fadeUp(3)} className="flex-row gap-2">
@@ -220,108 +239,22 @@ export function GameModeGrid({ onSelect }: { onSelect: (mode: GameMode) => void 
   );
 }
 
-export type Promo = 'tournaments' | 'season';
-
-function PromoCard({ face, emblem, title, subtitle, badge, onPress, children }: {
-  face: string;
-  emblem: ReactNode;
-  title: string;
-  subtitle: string;
-  badge?: string;
-  onPress: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <BouncyPressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} className="flex-1">
-      <View className={cn('min-h-17 flex-row items-center gap-1 overflow-hidden rounded-input border border-gold-line py-2 pr-1 pl-1 shadow-soft', face)}>
-        <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-10" />
-        {emblem}
-        <View className="flex-1">
-          <AppText variant="fancySmall" tone="heading" numberOfLines={1} raised>
-            {title}
-          </AppText>
-          <AppText variant="micro" tone="soft" numberOfLines={2}>
-            {subtitle}
-          </AppText>
-          {children}
-        </View>
-        <GoldChevron size={20} />
-        {badge && (
-          <View className="absolute top-1 right-1.5 rounded-sm bg-live px-1">
-            <AppText variant="micro">{badge}</AppText>
-          </View>
-        )}
-      </View>
-    </BouncyPressable>
-  );
-}
-
-/** Gold trophy with a soft glow behind it. */
-function TrophyEmblem() {
-  const gold = useThemeColor('--color-gold-light');
-  return (
-    <View className="h-8 w-8 items-center justify-center rounded-full bg-gold-faint">
-      <Trophy size={24} color={gold} fill={gold} strokeWidth={1.2} />
-    </View>
-  );
-}
-
-/** Burgundy shield with a gold crown: the Season Pass crest. */
-function SeasonEmblem() {
-  const [gold, burgundy] = useThemeColors(['--color-gold-light', '--color-burgundy-light']);
-  return (
-    <View className="h-8 w-8 items-center justify-center">
-      <Shield size={32} color={gold} fill={burgundy} strokeWidth={1.6} />
-      <View className="absolute">
-        <Crown size={12} color={gold} fill={gold} />
-      </View>
-    </View>
-  );
-}
-
-/** Tournaments and Season Pass, side by side. */
-export function PromoCards({ onSelect }: { onSelect: (promo: Promo) => void }) {
-  return (
-    <Animated.View entering={enter.fadeUp(4)} className="flex-row gap-2">
-      <PromoCard
-        face="bg-gradient-tournament"
-        emblem={<TrophyEmblem />}
-        title="Tournaments"
-        subtitle="Compete, Climb & Win Rewards!"
-        badge="LIVE"
-        onPress={() => onSelect('tournaments')}
-      />
-      <PromoCard
-        face="bg-gradient-season"
-        emblem={<SeasonEmblem />}
-        title="Season Pass"
-        subtitle="Unlock Premium Rewards"
-        onPress={() => onSelect('season')}
-      />
-    </Animated.View>
-  );
-}
-
-export type Reward = 'daily' | 'missions' | 'events' | 'leaderboard' | 'shop' | 'achievements';
+export type Reward = 'daily' | 'leaderboard' | 'shop' | 'achievements';
 
 const REWARDS: readonly {
   reward: Reward;
   label: string;
-  display?: string;
   icon: LucideIcon;
   color: ColorToken;
   dot?: boolean;
 }[] = [
   { reward: 'daily', label: 'Daily Rewards', icon: CalendarCheck, color: '--color-gold-light' },
-  { reward: 'missions', label: 'Missions', icon: Target, color: '--color-player-red-light', dot: true },
-  { reward: 'events', label: 'Events', icon: CalendarDays, color: '--color-gold-light' },
-  // ­ is a soft hyphen: on the narrowest tiles the word breaks as "Leader-board" instead of mid-letter.
-  { reward: 'leaderboard', label: 'Leaderboard', display: 'Leader­board', icon: ChartNoAxesColumnIncreasing, color: '--color-gold-light' },
+  { reward: 'leaderboard', label: 'Leaderboard', icon: ChartNoAxesColumnIncreasing, color: '--color-gold-light' },
   { reward: 'shop', label: 'Shop', icon: Store, color: '--color-player-red-light' },
-  { reward: 'achievements', label: 'Achievements', display: 'Achieve­ments', icon: Trophy, color: '--color-gold-light' },
+  { reward: 'achievements', label: 'Achievements', icon: Trophy, color: '--color-gold-light' },
 ];
 
-function RewardTile({ label, display, icon: Icon, color, dot, onPress }: (typeof REWARDS)[number] & { onPress: () => void }) {
+function RewardTile({ label, icon: Icon, color, dot, onPress }: (typeof REWARDS)[number] & { onPress: () => void }) {
   const iconColor = useThemeColor(color);
 
   return (
@@ -329,17 +262,18 @@ function RewardTile({ label, display, icon: Icon, color, dot, onPress }: (typeof
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className="min-h-16 flex-1 items-center justify-center gap-1 rounded-input border border-gold-line bg-gradient-tile px-0.5 pt-1.5 pb-1">
+      className="min-h-16 flex-1 items-center justify-center gap-1 rounded-input border border-gold-line bg-gradient-tile px-1 pt-1.5 pb-1">
       <Icon size={22} color={iconColor} strokeWidth={2} />
-      <AppText variant="micro" align="center" numberOfLines={2} android_hyphenationFrequency="normal" className="tracking-tight">
-        {display ?? label}
+      {/* One line that shrinks to fit, so no label is ever cut off. */}
+      <AppText variant="tiny" align="center" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {label}
       </AppText>
       {dot && <NotificationDot className="top-1 right-1" />}
     </BouncyPressable>
   );
 }
 
-/** Daily rewards, missions, events, leaderboard, shop and achievements in one row. */
+/** Daily rewards, leaderboard, shop and achievements in one row. */
 export function RewardsRow({ onSelect }: { onSelect: (reward: Reward) => void }) {
   return (
     <Animated.View entering={enter.fadeUp(5)} className="flex-row gap-1.5">

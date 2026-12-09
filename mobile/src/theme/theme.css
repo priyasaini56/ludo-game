@@ -191,24 +191,17 @@
 }
 
 /* Home screen card faces. */
+/* Play Online: royal burgundy, like the palace banners. */
 @utility bg-gradient-play {
-  @apply bg-linear-to-b from-emerald-light via-emerald to-emerald-dark;
+  @apply bg-linear-to-b from-burgundy-light via-burgundy to-burgundy-dark;
 }
 
 @utility bg-gradient-mode-friends {
   @apply bg-linear-to-br from-mode-blue-face to-navy-deep;
 }
 
-@utility bg-gradient-mode-bot {
+@utility bg-gradient-mode-local {
   @apply bg-linear-to-br from-mode-green-face to-navy-deep;
-}
-
-@utility bg-gradient-tournament {
-  @apply bg-linear-to-br from-navy-light via-navy to-navy-deep;
-}
-
-@utility bg-gradient-season {
-  @apply bg-linear-to-br from-burgundy via-burgundy-dark to-navy-deep;
 }
 
 @utility bg-gradient-tile {

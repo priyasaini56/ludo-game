@@ -7,10 +7,8 @@ import { HomeHero, heroWidthFor } from '@/components/home/home-arena';
 import {
   GameModeGrid,
   HomeTopBar,
-  PromoCards,
   RewardsRow,
   type PlayerStats,
-  type Promo,
   type Reward,
   type TopBarAction,
 } from '@/components/home/home-sections';
@@ -37,22 +35,17 @@ function toHomeStats(record: PlayerRecord | null): PlayerStats {
 }
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<'online' | TopBarAction | Promo | Exclude<Reward, 'leaderboard'>, string> = {
-  online: 'Online matchmaking',
+const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard'>, string> = {
   coins: 'The coin store',
   gems: 'The diamond store',
   gifts: 'Gifts',
   notifications: 'Notifications',
-  tournaments: 'Tournaments',
-  season: 'The Season Pass',
   daily: 'Daily rewards',
-  missions: 'Missions',
-  events: 'Events',
   shop: 'The shop',
   achievements: 'Achievements',
 };
 
-/** Lobby shown after login or sign-up: player bar, the palace arena with Play Online, game modes, promos and rewards. */
+/** Lobby shown after login or sign-up: player bar, the palace arena with Play Online (a match against the AI), game modes and rewards. */
 export default function HomeScreen() {
   const [user, setUser] = useState<User | null>(getCachedUser);
   const [notice, setNotice] = useState<string | null>(null);
@@ -142,11 +135,10 @@ export default function HomeScreen() {
 
       {/* Whatever height is left after the fixed sections goes to the arena, so the screen never scrolls. */}
       <View className={fitsOnOneScreen ? 'flex-1 items-center justify-center' : 'items-center'} onLayout={handleHeroLayout}>
-        {heroWidth > 0 && <HomeHero width={heroWidth} onPlayOnline={() => announceComingSoon('online')} />}
+        {heroWidth > 0 && <HomeHero width={heroWidth} onPlayOnline={() => router.push('/play/with-ai')} />}
       </View>
 
-      <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/with-ai')} />
-      <PromoCards onSelect={announceComingSoon} />
+      <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/pass-and-play')} />
       <RewardsRow onSelect={(reward) => (reward === 'leaderboard' ? router.push('/leaderboard') : announceComingSoon(reward))} />
     </Screen>
   );
