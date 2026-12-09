@@ -7,17 +7,22 @@ import {
   moveToken,
   randomDiceValue,
   rollDice,
+  stepsJustWalked,
   type BotDifficulty,
   type LudoGame,
   type PlayerSetup,
 } from '@/game/ludo-rules';
+import { duration } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 
 /** Pause before the computer rolls, and before it moves, so players can follow what it does. */
 const BOT_ROLL_DELAY_MS = 750;
 const BOT_MOVE_DELAY_MS = 650;
-/** How long the die tumbles before the roll counts. */
-export const ROLL_ANIMATION_MS = 600;
+/**
+ * How long the die tumbles before the roll counts: the dice sound settles at about 0.6 s, and the animation
+ * starts 0.1 s after the sound (SOUND_LEAD_MS) so the bounces land on the knocks you hear.
+ */
+export const ROLL_ANIMATION_MS = 750;
 
 export interface LudoGameController {
   game: LudoGame;
@@ -90,7 +95,8 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
   useEffect(() => {
     if (!isBotTurn || rolling) return;
     if (game.phase === 'roll') {
-      const timer = setTimeout(startRoll, BOT_ROLL_DELAY_MS);
+      // Let a walking token land before the computer rolls again.
+      const timer = setTimeout(startRoll, BOT_ROLL_DELAY_MS + stepsJustWalked(game) * duration.tokenStep);
       return () => clearTimeout(timer);
     }
     const timer = setTimeout(() => {
@@ -100,7 +106,7 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
       });
     }, BOT_MOVE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [isBotTurn, rolling, game.phase, game.actionCount, difficulty, startRoll]);
+  }, [isBotTurn, rolling, game, difficulty, startRoll]);
 
   const canAct = !isBotTurn && !rolling && game.phase !== 'finished';
 

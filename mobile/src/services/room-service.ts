@@ -8,7 +8,7 @@ import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/s
 import { createGame, defaultColors, parseGame, type LudoGame } from '@/game/ludo-rules';
 import { restoreSession, type User } from '@/services/auth-service';
 import { supabase } from '@/services/supabase-client';
-import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
+import { PLAYER_COLORS, REACTION_EMOJIS, type PlayerColor, type Reaction } from '@/types/game';
 
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
@@ -235,5 +235,37 @@ export function subscribeToRoom(roomId: string, listener: RoomListener): () => v
 
   return () => {
     void supabase.removeChannel(channel);
+  };
+}
+
+function isReaction(value: unknown): value is Reaction {
+  if (!isRecord(value)) return false;
+  return isPlayerColor(value.color) && (REACTION_EMOJIS as readonly unknown[]).includes(value.emoji);
+}
+
+export interface ReactionChannel {
+  send: (reaction: Reaction) => void;
+  leave: () => void;
+}
+
+/**
+ * Emoji reactions in a room, sent as live Realtime broadcast messages: nothing is stored in the database.
+ * Our own reactions aren't echoed back (the sender shows them straight away).
+ */
+export function joinReactions(roomId: string, onReaction: (reaction: Reaction) => void): ReactionChannel {
+  const channel = supabase
+    .channel(`reactions-${roomId}`, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+      if (isReaction(payload)) onReaction(payload);
+    })
+    .subscribe();
+
+  return {
+    send: (reaction) => {
+      void channel.send({ type: 'broadcast', event: 'reaction', payload: reaction }).catch(() => undefined);
+    },
+    leave: () => {
+      void supabase.removeChannel(channel);
+    },
   };
 }

@@ -34,6 +34,8 @@ export interface LudoPlayer {
   /** Supabase user id in online rooms; undefined in local games. */
   userId?: string;
   tokens: number[];
+  /** Opponent tokens this player has sent back to their yard (optional: older saved games lack it). */
+  captures?: number;
 }
 
 /** The latest thing worth telling the players about. */
@@ -59,6 +61,17 @@ export interface LudoGame {
   /** Counts every roll and move; lets the screen notice changes and animate once per action. */
   actionCount: number;
   startedAt: number;
+  /** The most recent token move (optional: older saved games lack it). */
+  lastMove?: LudoMove | null;
+}
+
+export interface LudoMove {
+  color: PlayerColor;
+  tokenIndex: number;
+  from: number;
+  to: number;
+  /** The `actionCount` this move produced, to tell whether it is the latest action. */
+  action: number;
 }
 
 export interface PlayerSetup {
@@ -78,7 +91,29 @@ export function createGame(setups: readonly PlayerSetup[], now = Date.now()): Lu
   });
   if (players.length < 2 || players.length !== setups.length) throw new IllegalActionError('A game needs 2–4 players with different colours.');
 
-  return { players, turn: 0, phase: 'roll', dice: null, lastRoll: null, sixesInRow: 0, winner: null, event: null, actionCount: 0, startedAt: now };
+  return {
+    players,
+    turn: 0,
+    phase: 'roll',
+    dice: null,
+    lastRoll: null,
+    sixesInRow: 0,
+    winner: null,
+    event: null,
+    actionCount: 0,
+    startedAt: now,
+    lastMove: null,
+  };
+}
+
+/**
+ * How many steps' worth of time the latest move takes on the board: 0 if the latest action wasn't a move,
+ * the cells walked otherwise, and 2 for leaving the yard (one big hop that lasts two steps).
+ */
+export function stepsJustWalked(game: LudoGame): number {
+  const move = game.lastMove;
+  if (!move || move.action !== game.actionCount) return 0;
+  return move.from === YARD ? 2 : move.to - move.from;
 }
 
 export function currentPlayer(game: LudoGame): LudoPlayer {
@@ -139,14 +174,16 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
   const target = targetPosition(mover.tokens[tokenIndex], dice);
   const landingCell = trackCell(mover.color, target);
   const canCapture = landingCell !== null && !isSafeCell(landingCell);
-  let victim: PlayerColor | null = null;
+  const isHit = (player: LudoPlayer) =>
+    canCapture && player.color !== mover.color && player.tokens.some((position) => trackCell(player.color, position) === landingCell);
+  const victim = game.players.find(isHit)?.color ?? null;
   const players: LudoPlayer[] = [];
 
   for (const player of game.players) {
     if (player.color === mover.color) {
-      players.push({ ...player, tokens: player.tokens.map((position, index) => (index === tokenIndex ? target : position)) });
-    } else if (canCapture && player.tokens.some((position) => trackCell(player.color, position) === landingCell)) {
-      victim = player.color;
+      const tokens = player.tokens.map((position, index) => (index === tokenIndex ? target : position));
+      players.push({ ...player, tokens, captures: (player.captures ?? 0) + (victim ? 1 : 0) });
+    } else if (isHit(player)) {
       players.push({ ...player, tokens: player.tokens.map((position) => (trackCell(player.color, position) === landingCell ? YARD : position)) });
     } else {
       players.push(player);
@@ -159,7 +196,9 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
     : reachedHome
       ? { type: 'home', color: mover.color }
       : null;
-  const moved: LudoGame = { ...game, players, dice: null, event, actionCount: game.actionCount + 1 };
+  const actionCount = game.actionCount + 1;
+  const lastMove: LudoMove = { color: mover.color, tokenIndex, from: mover.tokens[tokenIndex], to: target, action: actionCount };
+  const moved: LudoGame = { ...game, players, dice: null, event, actionCount, lastMove };
 
   if (players[game.turn].tokens.every((position) => position === HOME)) {
     return { ...moved, phase: 'finished', winner: mover.color };
@@ -173,6 +212,46 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
 /** Tokens a player has brought home. */
 export function homeCount(player: LudoPlayer): number {
   return player.tokens.filter((position) => position === HOME).length;
+}
+
+/** Points: one per cell travelled, plus bonuses for tokens home, captures and winning. */
+const HOME_BONUS = 20;
+const CAPTURE_BONUS = 15;
+const WIN_BONUS = 50;
+/** Cells a token travels from leaving the yard to reaching home. */
+const STEPS_TO_HOME = HOME + 1;
+
+function stepsTravelled(player: LudoPlayer): number {
+  return player.tokens.reduce((sum, position) => sum + (position === YARD ? 0 : position + 1), 0);
+}
+
+/** How far a player is towards winning, from 0 (all in the yard) to 1 (all home). */
+export function playerProgress(player: LudoPlayer): number {
+  return stepsTravelled(player) / (TOKENS_PER_PLAYER * STEPS_TO_HOME);
+}
+
+export function playerScore(player: LudoPlayer, winner: PlayerColor | null): number {
+  return (
+    stepsTravelled(player) +
+    homeCount(player) * HOME_BONUS +
+    (player.captures ?? 0) * CAPTURE_BONUS +
+    (player.color === winner ? WIN_BONUS : 0)
+  );
+}
+
+export interface PlayerStanding {
+  player: LudoPlayer;
+  score: number;
+  /** 1 for first place. */
+  rank: number;
+}
+
+/** Final (or current) table: the winner first, then everyone else by score. */
+export function rankPlayers(game: LudoGame): PlayerStanding[] {
+  return game.players
+    .map((player) => ({ player, score: playerScore(player, game.winner) }))
+    .sort((a, b) => Number(b.player.color === game.winner) - Number(a.player.color === game.winner) || b.score - a.score)
+    .map((standing, index) => ({ ...standing, rank: index + 1 }));
 }
 
 export function randomDiceValue(): DiceValue {

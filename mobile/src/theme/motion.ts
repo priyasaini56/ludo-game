@@ -10,6 +10,8 @@ export const duration = {
   shimmerPause: 1900,
   float: 1800,
   diceRoll: 2600,
+  /** One hop of a token walking cell by cell. */
+  tokenStep: 150,
   ambient: 9000,
   splash: 3200,
 } as const;

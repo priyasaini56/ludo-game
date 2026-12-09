@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
+import { playSound } from '@/services/game-sounds';
 import { pressScale, spring } from '@/theme/motion';
 import { tapFeedback } from '@/utils/vibration-feedback';
 
@@ -17,14 +18,17 @@ export interface BouncyPressableProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
   haptic?: boolean;
+  /** Soft click on press; turn off where the press has its own sound (the dice). */
+  sound?: boolean;
 }
 
-/** Base for every tappable surface: springy press-in scale plus a light haptic tap. */
+/** Base for every tappable surface: springy press-in scale, a light haptic tap and a soft click. */
 export function BouncyPressable({
   className,
   style,
   scaleTo = pressScale.button,
   haptic = true,
+  sound = true,
   disabled,
   onPressIn,
   onPressOut,
@@ -50,6 +54,7 @@ export function BouncyPressable({
 
   const handlePress = (event: GestureResponderEvent) => {
     if (haptic) tapFeedback();
+    if (sound) playSound('tap');
     onPress?.(event);
   };
 

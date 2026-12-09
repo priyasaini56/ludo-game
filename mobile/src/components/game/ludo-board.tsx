@@ -1,15 +1,34 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+  type AnimatableValue,
+  type AnimationObject,
+} from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } from '@/game/ludo-board-geometry';
-import { isSafeCell, type LudoGame } from '@/game/ludo-rules';
+import { isSafeCell, stepsJustWalked, YARD, type LudoGame } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
-import { spring } from '@/theme/motion';
+import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
+import { duration, spring } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
+import { tapFeedback } from '@/utils/vibration-feedback';
 
 const CELL = 10;
+/** The furthest a token walks in one move (a roll of 6). */
+const MAX_WALK = 6;
+/** How high a walking token hops, as a share of a cell. */
+const HOP_HEIGHT = 0.4;
+/** Leaving the yard is one bigger, slower hop (as long as this many steps, this many cells high). */
+const YARD_EXIT_STEPS = 2;
+const YARD_EXIT_HOP = 1.2;
 const VIEW = GRID_SIZE * CELL;
 const YARD_SPOT_OFFSETS = [[2, 2], [2, 4], [4, 2], [4, 4]] as const;
 /** Star cells on the shared track (safe cells that aren't a start cell). */
@@ -125,6 +144,11 @@ export function PawnIcon({ color, shades, width }: { color: PlayerColor; shades:
 
 interface TokenProps {
   color: PlayerColor;
+  tokenIndex: number;
+  /** Position along the token's route (see ludo-rules); walking forward animates cell by cell. */
+  position: number;
+  /** When this token is captured, wait this long (the attacker walking over) before it flies home. */
+  captureDelayMs: number;
   shades: Shades;
   /** Centre of the token's cell, in pixels. */
   x: number;
@@ -136,18 +160,79 @@ interface TokenProps {
   label: string;
 }
 
-function BoardToken({ color, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+/** Runs animations one after another (withSequence needs at least one). */
+function inOrder<T extends AnimatableValue>(steps: AnimationObject<T>[] | T[]): T {
+  return withSequence(...(steps as T[]));
+}
+
+function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
   const width = cellSize * 0.95 * scale;
   const height = width * 1.3;
   const left = useSharedValue(x - width / 2);
   const top = useSharedValue(y - height * 0.78);
+  const hop = useSharedValue(0);
+  const previous = useRef(position);
 
   useEffect(() => {
-    left.set(withSpring(x - width / 2, spring.gentle));
-    top.set(withSpring(y - height * 0.78, spring.gentle));
-  }, [x, y, width, height, left, top]);
+    const from = previous.current;
+    previous.current = position;
+    const targetLeft = x - width / 2;
+    const targetTop = y - height * 0.78;
+    const walked = from === YARD ? 0 : position - from;
 
-  const style = useAnimatedStyle(() => ({ left: left.get(), top: top.get() }));
+    if (from === YARD && position !== YARD) {
+      // Out of the yard: one big hop onto the start cell, with a pop as it leaves and a knock as it lands.
+      const hopMs = duration.tokenStep * YARD_EXIT_STEPS;
+      const glide = { duration: hopMs, easing: Easing.inOut(Easing.quad) };
+      left.set(withTiming(targetLeft, glide));
+      top.set(withTiming(targetTop, glide));
+      hop.set(
+        withSequence(
+          withTiming(-cellSize * YARD_EXIT_HOP, { duration: hopMs / 2, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { duration: hopMs / 2, easing: Easing.in(Easing.quad) }),
+        ),
+      );
+      playSound('out');
+      const timers = [setTimeout(() => playSound('move'), hopMs - SOUND_LEAD_MS), setTimeout(tapFeedback, hopMs)];
+      return () => timers.forEach(clearTimeout);
+    }
+
+    if (walked < 1 || walked > MAX_WALK) {
+      // Placing, fanning out or being captured: glide straight there.
+      const delay = position === YARD && from !== YARD ? captureDelayMs : 0;
+      left.set(withDelay(delay, withSpring(targetLeft, spring.gentle)));
+      top.set(withDelay(delay, withSpring(targetTop, spring.gentle)));
+      return;
+    }
+
+    // Walk cell by cell, hopping and ticking on every step; the last step lands on the fanned-out spot.
+    const stops = Array.from({ length: walked }, (_, step) => {
+      if (step === walked - 1) return { left: targetLeft, top: targetTop };
+      const [row, col] = tokenCenter(color, from + step + 1, tokenIndex);
+      return { left: col * cellSize - width / 2, top: row * cellSize - height * 0.78 };
+    });
+    const glide = { duration: duration.tokenStep, easing: Easing.inOut(Easing.quad) };
+    const half = { duration: duration.tokenStep / 2 };
+    left.set(inOrder(stops.map((stop) => withTiming(stop.left, glide))));
+    top.set(inOrder(stops.map((stop) => withTiming(stop.top, glide))));
+    hop.set(
+      inOrder(
+        stops.flatMap(() => [
+          withTiming(-cellSize * HOP_HEIGHT, { ...half, easing: Easing.out(Easing.quad) }),
+          withTiming(0, { ...half, easing: Easing.in(Easing.quad) }),
+        ]),
+      ),
+    );
+    // A knock and a light buzz as each hop lands. The sound is started early so it leaves the speaker on the
+    // landing; the buzz is instant, so it fires on the landing itself.
+    const timers = stops.flatMap((_, step) => {
+      const landing = (step + 1) * duration.tokenStep;
+      return [setTimeout(() => playSound('move'), Math.max(0, landing - SOUND_LEAD_MS)), setTimeout(tapFeedback, landing)];
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [position, x, y, width, height, cellSize, color, tokenIndex, captureDelayMs, left, top, hop]);
+
+  const style = useAnimatedStyle(() => ({ left: left.get(), top: top.get(), transform: [{ translateY: hop.get() }] }));
 
   return (
     <Animated.View className="absolute" style={[{ width, height, zIndex: movable ? 3 : 2 }, style]}>
@@ -185,12 +270,13 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardP
   const inner = size - 8;
   const cellSize = inner / GRID_SIZE;
   const mover = game.players[game.turn].color;
+  const captureDelayMs = stepsJustWalked(game) * duration.tokenStep;
 
   // Tokens sharing a cell are fanned out a little and drawn smaller so each stays tappable.
   const placed = game.players.flatMap((player) =>
     player.tokens.map((position, tokenIndex) => {
       const [row, col] = tokenCenter(player.color, position, tokenIndex);
-      return { color: player.color, tokenIndex, row, col, key: `${row}:${col}` };
+      return { color: player.color, tokenIndex, position, row, col, key: `${row}:${col}` };
     }),
   );
   const groups = new Map<string, number>();
@@ -206,12 +292,15 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardP
     <View className="rounded-input bg-gradient-gold-rim p-1 shadow-glow-gold" style={{ width: size, height: size }}>
       <View className="rounded-sm" style={{ width: inner, height: inner }}>
         <BoardArt shades={shades} />
-        {tokens.map(({ color, tokenIndex, x, y, scale }) => {
+        {tokens.map(({ color, tokenIndex, position, x, y, scale }) => {
           const movable = color === mover && movableTokens.includes(tokenIndex);
           return (
             <BoardToken
               key={`${color}-${tokenIndex}`}
               color={color}
+              tokenIndex={tokenIndex}
+              position={position}
+              captureDelayMs={captureDelayMs}
               shades={shades}
               x={x}
               y={y}

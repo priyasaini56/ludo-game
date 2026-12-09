@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { currentPlayer, moveToken, randomDiceValue, rollDice, type LudoGame } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
-import { fetchRoom, saveGameState, subscribeToRoom, type Room } from '@/services/room-service';
+import { fetchRoom, joinReactions, saveGameState, subscribeToRoom, type ReactionChannel, type Room } from '@/services/room-service';
+import type { PlayerColor, Reaction, ReactionEmoji } from '@/types/game';
 
 export type OnlineGameState =
   | { status: 'loading' }
@@ -85,4 +86,62 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
       },
     },
   };
+}
+
+/** How long a reaction stays over its player's corner. */
+export const REACTION_SHOW_MS = 2200;
+/** Stops one player flooding the screen with emoji. */
+const REACTION_COOLDOWN_MS = 1200;
+
+export interface ShownReaction extends Reaction {
+  /** Changes for every reaction, so a repeat of the same emoji animates again. */
+  id: number;
+}
+
+/**
+ * Emoji reactions for a match. Online (with a room id) they are sent to the other phones in the room;
+ * in local games they just show on this screen. At most one is shown per player at a time.
+ */
+export function useEmojiReactions(roomId: string | undefined): {
+  shown: Partial<Record<PlayerColor, ShownReaction>>;
+  react: (color: PlayerColor, emoji: ReactionEmoji) => void;
+} {
+  const [shown, setShown] = useState<Partial<Record<PlayerColor, ShownReaction>>>({});
+  const channel = useRef<ReactionChannel | null>(null);
+  const timers = useRef(new Map<PlayerColor, ReturnType<typeof setTimeout>>());
+  const lastSentAt = useRef(0);
+  const nextId = useRef(1);
+
+  const show = useCallback((reaction: Reaction) => {
+    const id = nextId.current++;
+    setShown((current) => ({ ...current, [reaction.color]: { ...reaction, id } }));
+    const previous = timers.current.get(reaction.color);
+    if (previous) clearTimeout(previous);
+    timers.current.set(
+      reaction.color,
+      setTimeout(() => {
+        setShown((current) => (current[reaction.color]?.id === id ? { ...current, [reaction.color]: undefined } : current));
+      }, REACTION_SHOW_MS),
+    );
+  }, []);
+
+  useEffect(() => {
+    const pending = timers.current;
+    if (roomId) channel.current = joinReactions(roomId, show);
+    return () => {
+      channel.current?.leave();
+      channel.current = null;
+      pending.forEach(clearTimeout);
+    };
+  }, [roomId, show]);
+
+  const react = (color: PlayerColor, emoji: ReactionEmoji) => {
+    const now = Date.now();
+    if (now - lastSentAt.current < REACTION_COOLDOWN_MS) return;
+    lastSentAt.current = now;
+    show({ color, emoji });
+    channel.current?.send({ color, emoji });
+  };
+
+  return { shown, react };
 }

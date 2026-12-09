@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { preloadSounds } from '@/services/game-sounds';
 import { appFonts } from '@/theme/fonts';
 
 SplashScreen.preventAutoHideAsync();
@@ -19,6 +20,11 @@ export default function RootLayout() {
   useEffect(() => {
     if (isReady) void SplashScreen.hideAsync();
   }, [isReady]);
+
+  // Load sounds once at start-up so the first button tap or dice roll isn't late.
+  useEffect(() => {
+    preloadSounds();
+  }, []);
 
   if (!isReady) return null;
 
