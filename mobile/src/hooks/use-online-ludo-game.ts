@@ -4,7 +4,7 @@ import { currentPlayer, moveToken, randomDiceValue, rollDice, type LudoGame } fr
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
 import { fetchRoom, joinReactions, joinRoomPresence, saveGameState, subscribeToRoom, type ReactionChannel, type Room } from '@/services/room-service';
-import type { PlayerColor, Reaction, ReactionEmoji } from '@/types/game';
+import type { DiceValue, PlayerColor, Reaction, ReactionEmoji } from '@/types/game';
 
 export type OnlineGameState =
   | { status: 'loading' }
@@ -16,7 +16,8 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
   const [room, setRoom] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
-  const [rolling, setRolling] = useState(false);
+  const [pendingRoll, setPendingRoll] = useState<DiceValue | null>(null);
+  const rolling = pendingRoll !== null;
   const [saving, setSaving] = useState(false);
   const rollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const myId = getCachedUser()?.id;
@@ -71,13 +72,15 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
     controller: {
       game,
       rolling,
+      pendingRoll,
       canAct,
       roll: () => {
         if (!canAct || game.phase !== 'roll') return;
-        setRolling(true);
+        const value = randomDiceValue();
+        setPendingRoll(value);
         rollTimer.current = setTimeout(() => {
-          setRolling(false);
-          void save(rollDice(game, randomDiceValue()));
+          setPendingRoll(null);
+          void save(rollDice(game, value));
         }, ROLL_ANIMATION_MS);
       },
       move: (tokenIndex) => {

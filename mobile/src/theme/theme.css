@@ -66,6 +66,8 @@
   --color-text-on-gold: #3a2205;
 
   --color-success: #35d27e;
+  --color-success-face: #1f8a4c;
+  --color-success-deep: #0b3d22;
   --color-error: #ff5d70;
   --color-error-soft: rgba(255, 93, 112, 0.14);
   --color-info-soft: rgba(232, 182, 84, 0.12);
@@ -195,6 +197,10 @@
 
 @utility bg-gradient-bronze {
   @apply bg-linear-to-b from-bronze-light via-bronze to-bronze-dark;
+}
+
+@utility bg-gradient-claimed {
+  @apply bg-linear-to-b from-success-face to-success-deep;
 }
 
 @utility bg-gradient-nav-active {

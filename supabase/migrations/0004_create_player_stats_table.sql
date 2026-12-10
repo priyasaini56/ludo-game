@@ -8,8 +8,9 @@ create table player_stats (
   losses integer not null default 0,
   exits integer not null default 0,
   captures integer not null default 0,
-  best_score integer not null default 0,
+  score integer not null default 0,
   updated_at timestamptz not null default now()
 );
 
 create index player_stats_wins on player_stats (wins desc, coins desc);
+create index player_stats_score on player_stats (score desc, wins desc);

@@ -24,7 +24,7 @@ import { enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
 export interface PlayerStats {
-  wins: number;
+  score: number;
   coins: number;
   gems: number;
 }
@@ -46,13 +46,13 @@ function GoldChevron({ size = 22 }: { size?: number }) {
   );
 }
 
-function WinsPill({ wins }: { wins: number }) {
+function ScorePill({ score }: { score: number }) {
   const gold = useThemeColor('--color-gold-light');
   return (
     <View className="flex-row items-center gap-1 self-start rounded-full border border-gold-line bg-track px-2">
-      <Crown size={11} color={gold} fill={gold} />
+      <Trophy size={11} color={gold} fill={gold} />
       <AppText variant="micro" tone="gold">
-        {formatCount(wins)} {wins === 1 ? 'Win' : 'Wins'}
+        {formatCount(score)} Score
       </AppText>
     </View>
   );
@@ -139,7 +139,7 @@ export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSetting
         <AppText variant="title" numberOfLines={1} raised>
           {name}
         </AppText>
-        <WinsPill wins={stats.wins} />
+        <ScorePill score={stats.score} />
       </View>
 
       <View className="items-end gap-1.5">
@@ -288,7 +288,7 @@ const REWARDS: readonly {
   color: ColorToken;
   dot?: boolean;
 }[] = [
-  { reward: 'daily', label: 'Daily Rewards', icon: CalendarCheck, color: '--color-gold-light' },
+  { reward: 'daily', label: 'Rewards', icon: CalendarCheck, color: '--color-gold-light', dot: true },
   { reward: 'leaderboard', label: 'Leaderboard', icon: ChartNoAxesColumnIncreasing, color: '--color-gold-light' },
   { reward: 'shop', label: 'Shop', icon: Store, color: '--color-player-red-light' },
   { reward: 'achievements', label: 'Achievements', icon: Trophy, color: '--color-gold-light' },

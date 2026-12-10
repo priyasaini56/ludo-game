@@ -38,9 +38,9 @@ function StatisticsPanel({ record }: { record: PlayerRecord }) {
       {open && (
         <Animated.View entering={FadeIn.duration(duration.fast)}>
           <MenuRow icon={Coins} label="Coins" value={formatCount(record.coins)} />
-          <MenuRow icon={Gem} label="Gems" value={formatCount(record.gems)} />
+          <MenuRow icon={Gem} label="Diamonds" value={formatCount(record.gems)} />
           <MenuRow icon={Swords} label="Tokens Captured" value={formatCount(record.captures)} />
-          <MenuRow icon={Target} label="Best Match Score" value={formatCount(record.bestScore)} last />
+          <MenuRow icon={Target} label="Total Score" value={formatCount(record.score)} last />
         </Animated.View>
       )}
     </Panel>

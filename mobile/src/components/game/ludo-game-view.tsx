@@ -29,7 +29,6 @@ import {
   homeCount,
   legalMoves,
   playerProgress,
-  randomDiceValue,
   stepsJustWalked,
   TOKENS_PER_PLAYER,
   type LudoGame,
@@ -61,8 +60,6 @@ const REACTION_CORNER: Record<PlayerColor, readonly [x: number, y: number]> = {
   yellow: [1 - YARD_CENTRE, 1 - YARD_CENTRE],
   blue: [YARD_CENTRE, 1 - YARD_CENTRE],
 };
-/** How often the die shows a new face while tumbling (slow enough to read as tumbling, not flashing). */
-const FACE_FLICKER_MS = 130;
 const DIE_BOUNCES = [
   [35, 40, 12],
   [50, 60, 8],
@@ -76,6 +73,8 @@ const DIE_BOUNCES = [
 const AUTO_MOVE_DELAY_MS = 450;
 /** After a 6 the "Lucky Six!" pop gets time to show before the token moves. */
 const AUTO_MOVE_AFTER_SIX_MS = 950;
+// Raised layer: walking pawns use zIndex and Android elevation, and must pass under the popup.
+const MOMENT_LAYER = { zIndex: 30, elevation: 30 } as const;
 const BURST_SPARKS = 12;
 const BURST_RADIUS = 78;
 
@@ -270,17 +269,24 @@ interface Moment {
   subtitle: string;
 }
 
-function momentFor(game: LudoGame): Moment | null {
-  const playerOf = (color: PlayerColor) => game.players.find((player) => player.color === color);
+/** "You" for the player holding this phone, their name for everyone else (Pass & Play always uses names). */
+function nameFor(game: LudoGame, color: PlayerColor, myColor: PlayerColor | undefined): string {
+  if (color === myColor) return 'You';
+  return game.players.find((player) => player.color === color)?.name ?? color;
+}
+
+function momentFor(game: LudoGame, myColor: PlayerColor | undefined): Moment | null {
+  const name = (color: PlayerColor) => nameFor(game, color, myColor);
   const event = game.event;
   if (event?.type === 'home') {
-    const player = playerOf(event.color);
+    const player = game.players.find((candidate) => candidate.color === event.color);
     const left = player ? TOKENS_PER_PLAYER - homeCount(player) : 0;
-    const subtitle = left === 0 ? 'All four home!' : left === 1 ? 'One more to glory!' : `${player?.name ?? ''} +20 points`;
+    const subtitle = left === 0 ? 'All four home!' : left === 1 ? 'One more to glory!' : `${name(event.color)} +20 points`;
     return { kind: 'home', title: 'Token Home!', subtitle };
   }
   if (event?.type === 'capture') {
-    return { kind: 'capture', title: 'Captured!', subtitle: `${playerOf(event.by)?.name ?? ''} sent ${playerOf(event.victim)?.name ?? ''} back` };
+    const victim = event.victim === myColor ? 'you' : name(event.victim);
+    return { kind: 'capture', title: 'Captured!', subtitle: `${name(event.by)} sent ${victim} back` };
   }
   if (event?.type === 'three-sixes') return { kind: 'oops', title: 'Three Sixes!', subtitle: 'Turn lost' };
   if (game.phase === 'move' && game.dice === 6) return { kind: 'six', title: 'Lucky Six!', subtitle: 'Move, then roll again' };
@@ -327,7 +333,7 @@ function MomentBurst({ moment, delayMs }: { moment: Moment; delayMs: number }) {
   const onGold = moment.kind === 'home';
 
   return (
-    <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+    <View pointerEvents="none" className="absolute inset-0 items-center justify-center" style={MOMENT_LAYER}>
       {moment.kind !== 'oops' && (
         <>
           <Animated.View className="absolute h-24 w-24 rounded-full border-4" style={[{ borderColor: sparkColor }, ringStyle]} />
@@ -355,19 +361,21 @@ function onlyChoice(game: LudoGame, movable: readonly number[]): number | null {
   return new Set(movable.map((index) => tokens[index])).size === 1 ? movable[0] : null;
 }
 
-function eventMessage(game: LudoGame): string | null {
-  const name = (color: PlayerColor) => game.players.find((player) => player.color === color)?.name ?? color;
+function eventMessage(game: LudoGame, myColor: PlayerColor | undefined): string | null {
+  const name = (color: PlayerColor) => nameFor(game, color, myColor);
+  const tokenOf = (color: PlayerColor) => (color === myColor ? 'your' : `${name(color)}'s`);
   const event = game.event;
   if (!event) return null;
+  const mine = 'color' in event && event.color === myColor;
   switch (event.type) {
     case 'capture':
-      return `${name(event.by)} captured ${name(event.victim)}'s token!`;
+      return `${name(event.by)} captured ${tokenOf(event.victim)} token!`;
     case 'home':
-      return `${name(event.color)}'s token reached home!`;
+      return mine ? 'Your token reached home!' : `${name(event.color)}'s token reached home!`;
     case 'no-moves':
       return `${name(event.color)} rolled ${game.lastRoll?.value ?? ''}: no moves.`;
     case 'three-sixes':
-      return `Three sixes! ${name(event.color)} loses the turn.`;
+      return mine ? 'Three sixes! You lose the turn.' : `Three sixes! ${name(event.color)} loses the turn.`;
   }
 }
 
@@ -379,7 +387,7 @@ function turnHint(game: LudoGame, controller: LudoGameController, isMyTurn: bool
   if (game.phase === 'move') {
     return onlyChoice(game, legalMoves(game)) === null ? `You rolled ${game.dice ?? ''}. Tap a glowing token to move.` : `You rolled ${game.dice ?? ''}. Moving...`;
   }
-  return eventMessage(game) ?? motivation(game, myColor);
+  return eventMessage(game, myColor) ?? motivation(game, myColor);
 }
 
 function ReactionBubble({ reaction, boardSize }: { reaction: ShownReaction; boardSize: number }) {
@@ -433,14 +441,12 @@ function EmojiPicker({ onPick }: { onPick: (emoji: ReactionEmoji) => void }) {
 }
 
 function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; rolling: boolean; enabled: boolean; onPress: () => void }) {
-  const [face, setFace] = useState<DiceValue>(value);
   const lift = useSharedValue(0);
   const spin = useSharedValue(0);
   const pop = useSharedValue(1);
 
   useEffect(() => {
     if (!rolling) return;
-    const flicker = setInterval(() => setFace(randomDiceValue()), FACE_FLICKER_MS);
     // The dice sound starts now; the die moves SOUND_LEAD_MS later, when that sound reaches the speaker.
     lift.set(
       withDelay(
@@ -465,7 +471,6 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
     pop.set(withDelay(SOUND_LEAD_MS, withSequence(withTiming(0.9, { duration: 40 }), withSpring(1, spring.gentle))));
     const firstKnock = setTimeout(tapFeedback, SOUND_LEAD_MS);
     return () => {
-      clearInterval(flicker);
       clearTimeout(firstKnock);
     };
   }, [rolling, lift, spin, pop]);
@@ -499,7 +504,7 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
         <View className="h-full w-full items-center justify-center rounded-full border border-gold-pale bg-navy-deep">
           <Animated.View className="absolute h-2 rounded-full bg-black" style={[{ width: DICE_BUTTON_SIZE * 0.4, top: DICE_BUTTON_SIZE * 0.7 }, shadowStyle]} />
           <Animated.View style={dieStyle}>
-            <Dice value={rolling ? face : value} size={DICE_BUTTON_SIZE * 0.52} />
+            <Dice value={value} size={DICE_BUTTON_SIZE * 0.52} />
           </Animated.View>
         </View>
       </View>
@@ -576,7 +581,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   /** Online players who are seated but not on the board right now. */
   const myUserId = myColor ? byColor(myColor)?.userId : undefined;
   const isAway = (userId: string | undefined) => present !== null && userId !== undefined && userId !== myUserId && !present.has(userId);
-  const moment = momentFor(game);
+  const moment = momentFor(game, myColor);
   /** How long the token from the latest move is still walking. */
   const walkMs = stepsJustWalked(game) * duration.tokenStep;
   const [victoryFor, setVictoryFor] = useState<number | null>(null);
@@ -669,7 +674,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
             <SquareIconButton icon={Info} label="How to play" onPress={() => setPanel('rules')} />
           </View>
           <DiceButton
-            value={game.lastRoll?.value ?? 6}
+            value={controller.pendingRoll ?? game.lastRoll?.value ?? 6}
             rolling={controller.rolling}
             enabled={controller.canAct && game.phase === 'roll'}
             onPress={controller.roll}
@@ -729,7 +734,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
         )}
       </Screen>
       {game.phase === 'finished' && victoryFor === game.startedAt && (
-        <LudoVictoryScreen key={game.startedAt} game={game} myColor={myColor} clock={clock} onExit={onExit} onRestart={onRestart} />
+        <LudoVictoryScreen key={game.startedAt} game={game} myColor={myColor} match={match} clock={clock} onExit={onExit} onRestart={onRestart} />
       )}
     </View>
   );

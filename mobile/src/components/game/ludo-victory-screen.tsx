@@ -18,7 +18,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { rankPlayers, type LudoGame, type PlayerStanding } from '@/game/ludo-rules';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
-import { rewardsForPlace } from '@/services/player-service';
+import { rewardsForPlace, type MatchInfo } from '@/services/player-service';
 import { duration, enter } from '@/theme/motion';
 import type { PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -121,7 +121,7 @@ function Confetti() {
   );
 }
 
-function RayBurst({ size }: { size: number }) {
+export function RayBurst({ size }: { size: number }) {
   const [glow, gold] = useThemeColors(['--color-gold-glow', '--color-gold-light']);
   const turn = useSharedValue(0);
   useEffect(() => {
@@ -166,7 +166,7 @@ const SPARKLES = [
   { x: 0.7, y: 0.86, size: 6 },
 ] as const;
 
-function Sparkles({ width, height }: { width: number; height: number }) {
+export function Sparkles({ width, height }: { width: number; height: number }) {
   const pale = useThemeColor('--color-gold-pale');
   return (
     <Animated.View entering={enter.fade().delay(SHOW_DELAY_MS + 300)} pointerEvents="none" className="absolute inset-0">
@@ -263,7 +263,14 @@ function TrophyArt({ size }: { size: number }) {
   );
 }
 
-function Ribbon({ title, width }: { title: string; width: number }) {
+export function Ribbon({ title, width, variant = 'fancyHero', delayMs = SHOW_DELAY_MS + 250, calm = false }: {
+  title: string;
+  width: number;
+  variant?: 'fancyHero' | 'fancyTitle';
+  delayMs?: number;
+  /** Fades in instead of springing in. */
+  calm?: boolean;
+}) {
   const [light, base, darkRed, gold, pale] = useThemeColors([
     '--color-player-red',
     '--color-burgundy',
@@ -273,7 +280,7 @@ function Ribbon({ title, width }: { title: string; width: number }) {
   ]);
   const height = 78;
   return (
-    <Animated.View entering={enter.pop(3).delay(SHOW_DELAY_MS + 250)} className="-mt-9 items-center justify-center" style={{ width, height }}>
+    <Animated.View entering={(calm ? enter.fade() : enter.pop(3)).delay(delayMs)} className="-mt-9 items-center justify-center" style={{ width, height }}>
       <Svg width={width} height={height} viewBox="0 0 320 78" preserveAspectRatio="none" style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1">
@@ -293,7 +300,7 @@ function Ribbon({ title, width }: { title: string; width: number }) {
         <Path d="M36 10 Q160 -4 284 10 V62 Q160 48 36 62 Z" fill="url(#ribbon)" stroke={gold} strokeWidth={2.4} />
         <Path d="M44 16 Q160 4 276 16" stroke={pale} strokeWidth={1.2} fill="none" opacity={0.35} />
       </Svg>
-      <AppText variant="fancyHero" tone="heading" align="center" raised numberOfLines={1} adjustsFontSizeToFit className="-mt-7 px-14">
+      <AppText variant={variant} tone="heading" align="center" raised numberOfLines={1} adjustsFontSizeToFit className={variant === 'fancyHero' ? '-mt-7 px-14' : '-mt-5 px-8'}>
         {title}
       </AppText>
     </Animated.View>
@@ -487,19 +494,22 @@ export interface LudoVictoryScreenProps {
   game: LudoGame;
   /** The colour played from this phone; undefined in Pass & Play, where the winner's rewards are shown. */
   myColor?: PlayerColor;
+  /** Decides the rewards; without it no rewards are shown. */
+  match?: MatchInfo;
   clock: string;
   onExit: () => void;
   onRestart?: () => void;
 }
 
-export function LudoVictoryScreen({ game, myColor, clock, onExit, onRestart }: LudoVictoryScreenProps) {
+export function LudoVictoryScreen({ game, myColor, match, clock, onExit, onRestart }: LudoVictoryScreenProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [gold, onGold] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
   const standings = rankPlayers(game);
   const winner = standings[0].player;
-  const viewer = standings.find((standing) => standing.player.color === (myColor ?? game.winner)) ?? standings[0];
-  const rewards = rewardsForPlace(viewer.rank);
+  const earnerColor = myColor ?? match?.rewardColor;
+  const viewer = standings.find((standing) => standing.player.color === (earnerColor ?? game.winner)) ?? standings[0];
+  const rewards = match ? rewardsForPlace(match.mode, viewer.rank) : null;
   const youWon = myColor !== undefined && winner.color === myColor;
   const title = youWon ? 'You Win!' : `${winner.name} Wins!`;
   const frameWidth = Math.min(width - 16, 440);
@@ -539,18 +549,19 @@ export function LudoVictoryScreen({ game, myColor, clock, onExit, onRestart }: L
             ))}
           </View>
 
-          <Animated.View
-            entering={enter.fadeUp(8).delay(SHOW_DELAY_MS + 900)}
-            className="gap-2.5 rounded-card border border-gold-line bg-gradient-glass p-3"
-            style={{ width: contentWidth }}>
-            <PanelTitle>{myColor === undefined ? `${winner.name}'s Rewards` : 'Rewards Earned'}</PanelTitle>
-            <View className="flex-row gap-2">
-              <RewardTile kind="coins" amount={rewards.coins} label="Coins" index={0} />
-              <RewardTile kind="gems" amount={rewards.gems} label="Gems" index={1} />
-              <RewardTile kind="score" amount={viewer.score} label="Score" index={2} />
-              {rewards.chest && <RewardTile kind="chest" amount={null} label="Victory Chest" index={3} />}
-            </View>
-          </Animated.View>
+          {rewards && (
+            <Animated.View
+              entering={enter.fadeUp(8).delay(SHOW_DELAY_MS + 900)}
+              className="gap-2.5 rounded-card border border-gold-line bg-gradient-glass p-3"
+              style={{ width: contentWidth }}>
+              <PanelTitle>{earnerColor === undefined ? `${winner.name}'s Rewards` : 'Rewards Earned'}</PanelTitle>
+              <View className="flex-row gap-2">
+                <RewardTile kind="coins" amount={rewards.coins} label="Coins" index={0} />
+                <RewardTile kind="gems" amount={rewards.gems} label="Diamonds" index={1} />
+                <RewardTile kind="score" amount={rewards.score} label="Score" index={2} />
+              </View>
+            </Animated.View>
+          )}
 
           {/* Stacked full width so both labels fit on one line, even on narrow phones. */}
           <Animated.View entering={enter.fadeUp(9).delay(SHOW_DELAY_MS + 1200)} className="gap-2.5" style={{ width: contentWidth }}>

@@ -10,21 +10,41 @@ import { supabase } from '@/services/supabase-client';
 export interface Rewards {
   coins: number;
   gems: number;
-  chest: boolean;
+  score: number;
 }
 
-/** What each finishing place earns, saved to the player's totals when the game ends. */
-const REWARDS_BY_PLACE: readonly Rewards[] = [
-  { coins: 500, gems: 10, chest: true },
-  { coins: 200, gems: 3, chest: false },
-  { coins: 100, gems: 0, chest: false },
-  { coins: 50, gems: 0, chest: false },
-];
-const NO_REWARDS: Rewards = { coins: 0, gems: 0, chest: false };
+export type MatchMode = 'pass_and_play' | 'with_ai' | 'with_friends';
 
-export function rewardsForPlace(place: number): Rewards {
-  return REWARDS_BY_PLACE[place - 1] ?? REWARDS_BY_PLACE[REWARDS_BY_PLACE.length - 1];
+/** What each finishing place earns in each mode; the place reward already includes finishing the match. */
+const MATCH_REWARDS: Record<MatchMode, readonly Rewards[]> = {
+  pass_and_play: [
+    { coins: 30, gems: 1, score: 10 },
+    { coins: 20, gems: 1, score: 5 },
+    { coins: 10, gems: 1, score: 3 },
+    { coins: 5, gems: 1, score: 1 },
+  ],
+  with_ai: [
+    { coins: 50, gems: 2, score: 25 },
+    { coins: 30, gems: 1, score: 15 },
+    { coins: 15, gems: 1, score: 8 },
+    { coins: 5, gems: 1, score: 3 },
+  ],
+  with_friends: [
+    { coins: 100, gems: 3, score: 100 },
+    { coins: 60, gems: 2, score: 50 },
+    { coins: 35, gems: 1, score: 25 },
+    { coins: 20, gems: 1, score: 10 },
+  ],
+};
+const NO_REWARDS: Rewards = { coins: 0, gems: 0, score: 0 };
+
+export function rewardsForPlace(mode: MatchMode, place: number): Rewards {
+  const table = MATCH_REWARDS[mode];
+  return table[place - 1] ?? table[table.length - 1];
 }
+
+/** Given once, when a new player's totals are first created. */
+export const WELCOME_REWARD = { coins: 500, gems: 1 } as const;
 
 export function formatCount(value: number): string {
   return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -65,13 +85,14 @@ export interface PlayerRecord {
   /** Games left before they finished (With AI, or a host closing their room mid-game). */
   exits: number;
   captures: number;
-  bestScore: number;
+  /** Running total of place points from every match; the leaderboard ranks by it. */
+  score: number;
 }
 
-const STATS_COLUMNS = 'user_id, name, coins, gems, matches, wins, losses, exits, captures, best_score';
+const STATS_COLUMNS = 'user_id, name, coins, gems, matches, wins, losses, exits, captures, score';
 
 export function emptyRecord(user: Pick<User, 'id' | 'name'>): PlayerRecord {
-  return { userId: user.id, name: user.name, coins: 0, gems: 0, matches: 0, wins: 0, losses: 0, exits: 0, captures: 0, bestScore: 0 };
+  return { userId: user.id, name: user.name, coins: 0, gems: 0, matches: 0, wins: 0, losses: 0, exits: 0, captures: 0, score: 0 };
 }
 
 /** Wins out of the games that were yours to win (Pass & Play has no "you"). Leaving a game counts against it. */
@@ -92,7 +113,7 @@ function toRecord(row: unknown): PlayerRecord | null {
     losses: numberOr(row.losses),
     exits: numberOr(row.exits),
     captures: numberOr(row.captures),
-    bestScore: numberOr(row.best_score),
+    score: numberOr(row.score),
   };
 }
 
@@ -107,19 +128,42 @@ function toRecordRow(record: PlayerRecord) {
     losses: record.losses,
     exits: record.exits,
     captures: record.captures,
-    best_score: record.bestScore,
+    score: record.score,
     updated_at: new Date().toISOString(),
   };
 }
 
-export async function fetchMyRecord(): Promise<PlayerRecord> {
-  const user = await requireUser();
-  const { data, error } = await supabase.from('player_stats').select(STATS_COLUMNS).eq('user_id', user.id).maybeSingle();
+async function readRecord(userId: string): Promise<PlayerRecord | null> {
+  const { data, error } = await supabase.from('player_stats').select(STATS_COLUMNS).eq('user_id', userId).maybeSingle();
   if (error) failWith(error);
-  return toRecord(data) ?? emptyRecord(user);
+  return toRecord(data);
 }
 
-export type MatchMode = 'pass_and_play' | 'with_ai' | 'with_friends';
+/** A new player's first load: the claim row makes sure the welcome reward is only ever given once. */
+async function createWithWelcome(user: User): Promise<PlayerRecord> {
+  const claim = await supabase
+    .from('reward_claims')
+    .insert({ user_id: user.id, reward_key: 'welcome', period: 'once', coins: WELCOME_REWARD.coins, gems: WELCOME_REWARD.gems });
+  // Another screen created it at the same moment: read what that one saved instead of overwriting it.
+  if (claim.error?.code === UNIQUE_VIOLATION) return (await readRecord(user.id)) ?? emptyRecord(user);
+  if (claim.error) failWith(claim.error);
+  const record: PlayerRecord = { ...emptyRecord(user), coins: WELCOME_REWARD.coins, gems: WELCOME_REWARD.gems };
+  const saved = await supabase.from('player_stats').upsert(toRecordRow(record));
+  if (saved.error) failWith(saved.error);
+  return record;
+}
+
+export async function fetchMyRecord(): Promise<PlayerRecord> {
+  const user = await requireUser();
+  return (await readRecord(user.id)) ?? createWithWelcome(user);
+}
+
+/** Adds coins and diamonds to the signed-in player's wallet. */
+async function creditWallet(coins: number, gems: number): Promise<void> {
+  const before = await fetchMyRecord();
+  const saved = await supabase.from('player_stats').upsert(toRecordRow({ ...before, coins: before.coins + coins, gems: before.gems + gems }));
+  if (saved.error) failWith(saved.error);
+}
 /** 'played': a Pass & Play game; 'left': the player left before the end. */
 export type MatchOutcome = 'won' | 'lost' | 'played' | 'left';
 
@@ -127,6 +171,8 @@ export interface MatchInfo {
   mode: MatchMode;
   /** Short extra line, e.g. "2 AI · Medium" or "Room 7F3K92". */
   detail: string;
+  /** Pass & Play has no "you", so this seat (player 1, the phone's owner) earns the place reward. */
+  rewardColor?: string;
 }
 
 export interface MatchResult {
@@ -204,10 +250,12 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
   const standings = rankPlayers(game);
   const mine = myColor === undefined ? undefined : standings.find((standing) => standing.player.color === myColor);
   const outcome: MatchOutcome = left ? 'left' : !mine ? 'played' : mine.rank === 1 ? 'won' : 'lost';
-  // Pass & Play is everyone on one phone, so nobody in it is "you" and it earns nothing; leaving earns nothing.
-  const rewards = mine && !left ? rewardsForPlace(mine.rank) : NO_REWARDS;
-  const captures = mine?.player.captures ?? 0;
-  const score = left ? 0 : (mine?.score ?? 0);
+  const rewardColor = myColor ?? match.rewardColor;
+  const earner = rewardColor === undefined ? undefined : standings.find((standing) => standing.player.color === rewardColor);
+  // Leaving earns nothing.
+  const rewards = earner && !left ? rewardsForPlace(match.mode, earner.rank) : NO_REWARDS;
+  const captures = earner?.player.captures ?? 0;
+  const score = rewards.score;
 
   const { error } = await supabase.from('game_results').insert({
     user_id: user.id,
@@ -216,7 +264,7 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
     detail: match.detail,
     player_count: game.players.length,
     outcome,
-    place: left ? null : (mine?.rank ?? null),
+    place: left ? null : (earner?.rank ?? null),
     winner_name: left ? '' : standings[0].player.name,
     score,
     coins: rewards.coins,
@@ -238,7 +286,7 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
     losses: before.losses + (outcome === 'lost' ? 1 : 0),
     exits: before.exits + (outcome === 'left' ? 1 : 0),
     captures: before.captures + captures,
-    bestScore: Math.max(before.bestScore, score),
+    score: before.score + score,
   };
   const saved = await supabase.from('player_stats').upsert(toRecordRow(after));
   if (saved.error) failWith(saved.error);
@@ -325,6 +373,7 @@ export interface LeaderboardEntry {
   userId: string;
   name: string;
   /** All-time for global and friends, this week's for the weekly board. */
+  score: number;
   wins: number;
   coins: number;
 }
@@ -333,9 +382,9 @@ const LEADERBOARD_SIZE = 50;
 /** The weekly board adds up rows on the phone, so it reads at most this many of the week's results. */
 const WEEK_ROW_LIMIT = 2000;
 
-/** Most wins first; coins break ties. */
+/** Highest score first; wins, then coins, break ties. */
 function byRank(a: LeaderboardEntry, b: LeaderboardEntry): number {
-  return b.wins - a.wins || b.coins - a.coins;
+  return b.score - a.score || b.wins - a.wins || b.coins - a.coins;
 }
 
 /** Monday 00:00 of this week, local time. */
@@ -348,14 +397,15 @@ function startOfWeek(now = new Date()): Date {
 async function fetchWeeklyBoard(): Promise<LeaderboardEntry[]> {
   const { data, error } = await supabase
     .from('game_results')
-    .select('user_id, coins, outcome')
+    .select('user_id, coins, outcome, score')
     .gte('played_at', startOfWeek().toISOString())
     .limit(WEEK_ROW_LIMIT);
   if (error) failWith(error);
-  const totals = new Map<string, { wins: number; coins: number }>();
+  const totals = new Map<string, { score: number; wins: number; coins: number }>();
   for (const row of data ?? []) {
     if (!isRecord(row) || typeof row.user_id !== 'string') continue;
-    const total = totals.get(row.user_id) ?? { wins: 0, coins: 0 };
+    const total = totals.get(row.user_id) ?? { score: 0, wins: 0, coins: 0 };
+    total.score += numberOr(row.score);
     total.wins += row.outcome === 'won' ? 1 : 0;
     total.coins += numberOr(row.coins);
     totals.set(row.user_id, total);
@@ -370,8 +420,8 @@ async function fetchWeeklyBoard(): Promise<LeaderboardEntry[]> {
     if (isRecord(row) && typeof row.user_id === 'string' && typeof row.name === 'string') nameById.set(row.user_id, row.name);
   }
   return userIds
-    .map((userId) => ({ userId, name: nameById.get(userId) ?? 'Player', ...(totals.get(userId) ?? { wins: 0, coins: 0 }) }))
-    .filter((entry) => entry.wins > 0 || entry.coins > 0)
+    .map((userId) => ({ userId, name: nameById.get(userId) ?? 'Player', ...(totals.get(userId) ?? { score: 0, wins: 0, coins: 0 }) }))
+    .filter((entry) => entry.score > 0 || entry.wins > 0)
     .sort(byRank)
     .slice(0, LEADERBOARD_SIZE);
 }
@@ -385,6 +435,7 @@ export async function fetchLeaderboard(scope: LeaderboardScope): Promise<Leaderb
     query = query.in('user_id', [user.id, ...friends.map((friend) => friend.userId)]);
   }
   const { data, error } = await query
+    .order('score', { ascending: false })
     .order('wins', { ascending: false })
     .order('coins', { ascending: false })
     .limit(LEADERBOARD_SIZE);
@@ -392,7 +443,178 @@ export async function fetchLeaderboard(scope: LeaderboardScope): Promise<Leaderb
   return (data ?? [])
     .map(toRecord)
     .filter((record): record is PlayerRecord => record !== null)
-    .map(({ userId, name, wins, coins }) => ({ userId, name, wins, coins }));
+    .map(({ userId, name, score, wins, coins }) => ({ userId, name, score, wins, coins }));
+}
+
+/** Login reward for each day of the 7-day cycle; after day 7 it starts again at day 1. */
+export const LOGIN_REWARDS: readonly { coins: number; gems: number }[] = [
+  { coins: 50, gems: 0 },
+  { coins: 75, gems: 0 },
+  { coins: 100, gems: 0 },
+  { coins: 125, gems: 0 },
+  { coins: 150, gems: 0 },
+  { coins: 200, gems: 0 },
+  { coins: 250, gems: 1 },
+];
+
+type MissionMeasure = 'matches' | 'wins' | 'captures' | 'fullDays';
+
+interface MissionSpec {
+  key: string;
+  title: string;
+  measure: MissionMeasure;
+  target: number;
+  coins: number;
+  gems: number;
+}
+
+const DAILY_MISSIONS: readonly MissionSpec[] = [
+  { key: 'daily-play-1', title: 'Play 1 match', measure: 'matches', target: 1, coins: 30, gems: 0 },
+  { key: 'daily-play-3', title: 'Play 3 matches', measure: 'matches', target: 3, coins: 50, gems: 0 },
+  { key: 'daily-win-1', title: 'Win 1 match', measure: 'wins', target: 1, coins: 50, gems: 0 },
+  { key: 'daily-capture-3', title: 'Capture 3 opponent tokens', measure: 'captures', target: 3, coins: 40, gems: 0 },
+];
+
+const WEEKLY_MISSIONS: readonly MissionSpec[] = [
+  { key: 'weekly-play-10', title: 'Play 10 matches', measure: 'matches', target: 10, coins: 150, gems: 0 },
+  { key: 'weekly-win-5', title: 'Win 5 matches', measure: 'wins', target: 5, coins: 200, gems: 0 },
+  { key: 'weekly-capture-15', title: 'Capture 15 opponent tokens', measure: 'captures', target: 15, coins: 150, gems: 0 },
+  { key: 'weekly-daily-3', title: 'Complete all daily missions on 3 different days', measure: 'fullDays', target: 3, coins: 0, gems: 1 },
+];
+
+export interface Mission extends MissionSpec {
+  progress: number;
+  claimed: boolean;
+}
+
+export interface LoginState {
+  /** Today's day in the 7-day cycle (1 to 7). */
+  day: number;
+  claimedToday: boolean;
+}
+
+export interface RewardsOverview {
+  login: LoginState;
+  daily: Mission[];
+  weekly: Mission[];
+}
+
+interface DayTally {
+  matches: number;
+  wins: number;
+  captures: number;
+}
+
+/** Local calendar day as YYYY-MM-DD, so days and weeks turn over at the player's own midnight. */
+function dayKey(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function measureOf(tally: DayTally, measure: Exclude<MissionMeasure, 'fullDays'>): number {
+  return tally[measure];
+}
+
+function isFullDay(tally: DayTally): boolean {
+  return DAILY_MISSIONS.every((mission) => mission.measure === 'fullDays' || measureOf(tally, mission.measure) >= mission.target);
+}
+
+/** Login streak, mission progress (from this week's finished games) and what has been claimed. */
+export async function fetchRewards(): Promise<RewardsOverview> {
+  const user = await requireUser();
+  const now = new Date();
+  const today = dayKey(now);
+  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const week = dayKey(startOfWeek(now));
+
+  const [results, claims, lastLogin] = await Promise.all([
+    supabase
+      .from('game_results')
+      .select('outcome, captures, played_at')
+      .eq('user_id', user.id)
+      .neq('outcome', 'left')
+      .gte('played_at', startOfWeek(now).toISOString())
+      .limit(WEEK_ROW_LIMIT),
+    supabase.from('reward_claims').select('reward_key, period').eq('user_id', user.id).in('period', [today, week]),
+    supabase
+      .from('reward_claims')
+      .select('period, day')
+      .eq('user_id', user.id)
+      .eq('reward_key', 'login')
+      .order('claimed_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (results.error) failWith(results.error);
+  if (claims.error) failWith(claims.error);
+  if (lastLogin.error) failWith(lastLogin.error);
+
+  const tallies = new Map<string, DayTally>();
+  for (const row of results.data ?? []) {
+    if (!isRecord(row) || typeof row.played_at !== 'string') continue;
+    const key = dayKey(new Date(row.played_at));
+    const tally = tallies.get(key) ?? { matches: 0, wins: 0, captures: 0 };
+    tally.matches += 1;
+    tally.wins += row.outcome === 'won' ? 1 : 0;
+    tally.captures += numberOr(row.captures);
+    tallies.set(key, tally);
+  }
+  const todayTally = tallies.get(today) ?? { matches: 0, wins: 0, captures: 0 };
+  const weekTally = [...tallies.values()].reduce(
+    (sum, tally) => ({ matches: sum.matches + tally.matches, wins: sum.wins + tally.wins, captures: sum.captures + tally.captures }),
+    { matches: 0, wins: 0, captures: 0 },
+  );
+  const fullDays = [...tallies.values()].filter(isFullDay).length;
+
+  const claimed = new Set<string>();
+  for (const row of claims.data ?? []) {
+    if (isRecord(row) && typeof row.reward_key === 'string' && typeof row.period === 'string') claimed.add(`${row.reward_key}@${row.period}`);
+  }
+  const toMission = (spec: MissionSpec, tally: DayTally, period: string): Mission => ({
+    ...spec,
+    progress: Math.min(spec.target, spec.measure === 'fullDays' ? fullDays : measureOf(tally, spec.measure)),
+    claimed: claimed.has(`${spec.key}@${period}`),
+  });
+
+  // Missing a day starts the cycle again at day 1.
+  const last = isRecord(lastLogin.data) ? lastLogin.data : null;
+  const lastDay = last ? numberOr(last.day, 1) : 0;
+  const login: LoginState =
+    last?.period === today
+      ? { day: lastDay, claimedToday: true }
+      : { day: last?.period === yesterday ? (lastDay % LOGIN_REWARDS.length) + 1 : 1, claimedToday: false };
+
+  return {
+    login,
+    daily: DAILY_MISSIONS.map((spec) => toMission(spec, todayTally, today)),
+    weekly: WEEKLY_MISSIONS.map((spec) => toMission(spec, weekTally, week)),
+  };
+}
+
+async function recordClaim(row: { reward_key: string; period: string; coins: number; gems: number; day?: number }): Promise<void> {
+  const user = await requireUser();
+  const { error } = await supabase.from('reward_claims').insert({ user_id: user.id, ...row });
+  if (error?.code === UNIQUE_VIOLATION) throw new Error('You have already claimed this reward.');
+  if (error) failWith(error);
+  await creditWallet(row.coins, row.gems);
+}
+
+export async function claimLoginReward(): Promise<void> {
+  const { login } = await fetchRewards();
+  if (login.claimedToday) throw new Error('You have already claimed today\'s reward. Come back tomorrow!');
+  const reward = LOGIN_REWARDS[login.day - 1];
+  await recordClaim({ reward_key: 'login', period: dayKey(new Date()), coins: reward.coins, gems: reward.gems, day: login.day });
+}
+
+export async function claimMission(key: string): Promise<void> {
+  const { daily, weekly } = await fetchRewards();
+  const isDaily = daily.some((mission) => mission.key === key);
+  const mission = [...daily, ...weekly].find((candidate) => candidate.key === key);
+  if (!mission) throw new Error('That mission no longer exists.');
+  if (mission.claimed) throw new Error('You have already claimed this reward.');
+  if (mission.progress < mission.target) throw new Error('Finish the mission first.');
+  const period = isDaily ? dayKey(new Date()) : dayKey(startOfWeek());
+  await recordClaim({ reward_key: key, period, coins: mission.coins, gems: mission.gems });
 }
 
 export type PresenceStatus = 'online' | 'in_game';

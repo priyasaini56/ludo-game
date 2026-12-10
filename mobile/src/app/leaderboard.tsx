@@ -22,6 +22,10 @@ function winsLabel(wins: number): string {
   return `${formatCount(wins)} ${wins === 1 ? 'win' : 'wins'}`;
 }
 
+function scoreLabel(score: number): string {
+  return `${formatCount(score)} pts`;
+}
+
 interface PodiumStyle {
   /** Height of the pedestal's front face. */
   height: number;
@@ -81,7 +85,7 @@ function PodiumSpot({ entry, place, isMe }: { entry: LeaderboardEntry | undefine
               {isMe ? 'You' : entry.name}
             </AppText>
             <AppText variant={first ? 'title' : 'caption'} tone={first ? 'gold' : 'soft'} numberOfLines={1}>
-              {winsLabel(entry.wins)}
+              {scoreLabel(entry.score)}
             </AppText>
           </>
         ) : (
@@ -106,7 +110,7 @@ function RankRow({ entry, rank, isMe, index }: { entry: LeaderboardEntry; rank: 
     <Animated.View
       entering={enter.fadeUp(Math.min(4 + index, 9))}
       accessible
-      accessibilityLabel={`Rank ${rank}, ${isMe ? 'you' : entry.name}, ${winsLabel(entry.wins)}, ${entry.coins} coins`}
+      accessibilityLabel={`Rank ${rank}, ${isMe ? 'you' : entry.name}, ${scoreLabel(entry.score)}, ${winsLabel(entry.wins)}`}
       className={cn(
         'flex-row items-center gap-3 rounded-input border bg-gradient-glass px-3 py-2',
         isMe ? 'border-gold-light shadow-glow-gold' : 'border-gold-line',
@@ -120,11 +124,11 @@ function RankRow({ entry, rank, isMe, index }: { entry: LeaderboardEntry; rank: 
           {isMe ? `${entry.name} (You)` : entry.name}
         </AppText>
         <AppText variant="micro" tone="muted">
-          {formatCount(entry.coins)} coins
+          {winsLabel(entry.wins)}
         </AppText>
       </View>
       <AppText variant="title" tone="heading">
-        {winsLabel(entry.wins)}
+        {scoreLabel(entry.score)}
       </AppText>
     </Animated.View>
   );
@@ -137,7 +141,7 @@ function Board({ entries, scope }: { entries: LeaderboardEntry[]; scope: Leaderb
       <EmptyState
         icon={Medal}
         title="No one ranked yet"
-        message={scope === 'week' ? 'Win games this week to be the first on the board.' : 'Finish a game to get on the board.'}
+        message={scope === 'week' ? 'Finish games this week to be the first on the board.' : 'Finish a game to get on the board.'}
         action={{ label: 'Play Now', onPress: () => router.push('/play/game-modes') }}
       />
     );
@@ -163,7 +167,7 @@ function Board({ entries, scope }: { entries: LeaderboardEntry[]; scope: Leaderb
       )}
 
       <AppText variant="caption" tone="muted" align="center">
-        {myRank > 0 ? `You are #${myRank} on this board.` : 'Win more games to climb onto this board.'}
+        {myRank > 0 ? `You are #${myRank} on this board.` : 'Finish more games to climb onto this board.'}
       </AppText>
     </>
   );
@@ -175,7 +179,7 @@ function ScopedBoard({ scope }: { scope: LeaderboardScope }) {
   return <LoadGate state={board}>{(entries) => <Board entries={entries} scope={scope} />}</LoadGate>;
 }
 
-/** Ranked by wins, with coins breaking ties. */
+/** Ranked by total score, with wins breaking ties. */
 export default function LeaderboardScreen() {
   const [scope, setScope] = useState<LeaderboardScope>('global');
   return (

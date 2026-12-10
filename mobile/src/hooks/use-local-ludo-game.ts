@@ -13,7 +13,7 @@ import {
   type PlayerSetup,
 } from '@/game/ludo-rules';
 import { duration } from '@/theme/motion';
-import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
+import { PLAYER_COLORS, type DiceValue, type PlayerColor } from '@/types/game';
 
 /** Pause before the computer rolls, and before it moves, so players can follow what it does. */
 const BOT_ROLL_DELAY_MS = 750;
@@ -25,6 +25,8 @@ export interface LudoGameController {
   game: LudoGame;
   /** True while the die tumbles, before the roll is applied. */
   rolling: boolean;
+  /** The number being rolled, picked at the tap so the die shows only the final number. */
+  pendingRoll: DiceValue | null;
   /** Whether the person holding this phone may act right now. */
   canAct: boolean;
   roll: () => void;
@@ -69,16 +71,18 @@ export function parseLocalMatch(raw: unknown): LocalMatchConfig | null {
 
 export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: BotDifficulty): LudoGameController & { restart: () => void } {
   const [game, setGame] = useState(() => createGame(setups));
-  const [rolling, setRolling] = useState(false);
+  const [pendingRoll, setPendingRoll] = useState<DiceValue | null>(null);
+  const rolling = pendingRoll !== null;
   const rollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const player = currentPlayer(game);
   const isBotTurn = player.kind === 'bot' && game.phase !== 'finished';
 
   const startRoll = useCallback(() => {
-    setRolling(true);
+    const value = randomDiceValue();
+    setPendingRoll(value);
     rollTimer.current = setTimeout(() => {
-      setRolling(false);
-      setGame((current) => (current.phase === 'roll' ? rollDice(current, randomDiceValue()) : current));
+      setPendingRoll(null);
+      setGame((current) => (current.phase === 'roll' ? rollDice(current, value) : current));
     }, ROLL_ANIMATION_MS);
   }, []);
 
@@ -107,6 +111,7 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
   return {
     game,
     rolling,
+    pendingRoll,
     canAct,
     roll: () => {
       if (canAct && game.phase === 'roll') startRoll();
@@ -116,7 +121,7 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
     },
     restart: () => {
       if (rollTimer.current) clearTimeout(rollTimer.current);
-      setRolling(false);
+      setPendingRoll(null);
       setGame(createGame(setups));
     },
   };

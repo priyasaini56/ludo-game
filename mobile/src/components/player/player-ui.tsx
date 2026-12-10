@@ -34,7 +34,7 @@ function goBack() {
   else router.replace('/home');
 }
 
-function BackButton() {
+export function BackButton() {
   const gold = useThemeColor('--color-gold-light');
   return (
     <BouncyPressable

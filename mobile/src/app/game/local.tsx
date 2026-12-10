@@ -44,8 +44,8 @@ function LocalMatch({ config }: { config: LocalMatchConfig }) {
     () =>
       vsAi
         ? { mode: 'with_ai', detail: `${bots} AI · ${difficulty}` }
-        : { mode: 'pass_and_play', detail: `${config.players.length} Players` },
-    [vsAi, bots, difficulty, config.players.length],
+        : { mode: 'pass_and_play', detail: `${config.players.length} Players`, rewardColor: config.players[0]?.color },
+    [vsAi, bots, difficulty, config.players],
   );
 
   return (

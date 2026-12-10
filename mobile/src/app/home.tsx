@@ -33,7 +33,7 @@ const BANNER_TOP = 0.1;
 
 /** All zero until the player's saved totals load. */
 function toHomeStats(record: PlayerRecord | null): PlayerStats {
-  return { wins: record?.wins ?? 0, coins: record?.coins ?? 0, gems: record?.gems ?? 0 };
+  return { score: record?.score ?? 0, coins: record?.coins ?? 0, gems: record?.gems ?? 0 };
 }
 
 /** Home offers a way back only into the room this player hosts (one at most); rooms they joined are in With Friends. */
@@ -48,12 +48,11 @@ function rejoinRoom(room: Room) {
 }
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard'>, string> = {
+const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard' | 'daily'>, string> = {
   coins: 'The coin store',
   gems: 'The diamond store',
   gifts: 'Gifts',
   notifications: 'Notifications',
-  daily: 'Daily rewards',
   shop: 'The shop',
   achievements: 'Achievements',
 };
@@ -87,7 +86,7 @@ export default function HomeScreen() {
     };
   }, [user]);
 
-  // Show this player as online, and refresh wins and wallet whenever home regains focus (e.g. after a game).
+  // Show this player as online, and refresh score and wallet whenever home regains focus (e.g. after a game).
   useEffect(() => {
     if (user) goOnline(user.id);
   }, [user]);
@@ -167,7 +166,13 @@ export default function HomeScreen() {
       </View>
 
       <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/pass-and-play')} />
-      <RewardsRow onSelect={(reward) => (reward === 'leaderboard' ? router.push('/leaderboard') : announceComingSoon(reward))} />
+      <RewardsRow
+        onSelect={(reward) => {
+          if (reward === 'leaderboard') router.push('/leaderboard');
+          else if (reward === 'daily') router.push('/rewards');
+          else announceComingSoon(reward);
+        }}
+      />
     </Screen>
   );
 }
