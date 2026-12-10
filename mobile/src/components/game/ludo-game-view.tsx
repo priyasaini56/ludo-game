@@ -1,4 +1,4 @@
-import { Bot, Clock, Crown, Flame, House, Info, LogOut, Smile, Vibrate, VibrateOff, Volume2, VolumeX, X, type LucideIcon } from 'lucide-react-native';
+import { Bot, Clock, Crown, House, Info, LogOut, Smile, Vibrate, VibrateOff, Volume2, VolumeX, Trophy, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -26,17 +26,22 @@ import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
 import {
   currentPlayer,
+  HOME,
   homeCount,
+  isSafeCell,
+  LAST_TRACK_POSITION,
   legalMoves,
   playerProgress,
   stepsJustWalked,
   TOKENS_PER_PLAYER,
+  trackCell,
+  YARD,
   type LudoGame,
   type LudoPlayer,
 } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReaction } from '@/hooks/use-online-ludo-game';
-import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
+import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
 import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
 import { duration, enter, spring } from '@/theme/motion';
@@ -77,13 +82,9 @@ const AUTO_MOVE_AFTER_SIX_MS = 950;
 const MOMENT_LAYER = { zIndex: 30, elevation: 30 } as const;
 const BURST_SPARKS = 12;
 const BURST_RADIUS = 78;
-
-const PLAYER_TUBE: Record<PlayerColor, string> = {
-  red: 'bg-player-red',
-  green: 'bg-player-green',
-  yellow: 'bg-player-yellow',
-  blue: 'bg-player-blue',
-};
+const CONFETTI_PIECES = 14;
+const CONFETTI_MS = 1500;
+const CONFETTI_STAGGER_MS = 45;
 
 const PLAYER_BORDER: Record<PlayerColor, string> = {
   red: 'border-player-red',
@@ -127,7 +128,7 @@ function SquareIconButton({ icon: Icon, label, onPress }: { icon: LucideIcon; la
   );
 }
 
-function Laurel({ mirrored = false }: { mirrored?: boolean }) {
+function Laurel({ mirrored = false, height = 32 }: { mirrored?: boolean; height?: number }) {
   const [gold, dark] = useThemeColors(['--color-gold-light', '--color-gold-dark']);
   const leaves = [
     [8, 27, -50],
@@ -137,7 +138,7 @@ function Laurel({ mirrored = false }: { mirrored?: boolean }) {
     [10.5, 4, 12],
   ] as const;
   return (
-    <Svg width={16} height={32} viewBox="0 0 18 34" style={mirrored ? { transform: [{ scaleX: -1 }] } : undefined}>
+    <Svg width={height / 2} height={height} viewBox="0 0 18 34" style={mirrored ? { transform: [{ scaleX: -1 }] } : undefined}>
       <Path d="M13 33 C5 26 4 14 9 3" stroke={dark} strokeWidth={1.4} fill="none" />
       {leaves.map(([x, y, angle]) => (
         <Ellipse key={y} cx={x} cy={y} rx={4.2} ry={1.9} fill={gold} transform={`rotate(${angle} ${x} ${y})`} />
@@ -187,60 +188,156 @@ function PlayerBadge({ player, active, isYou, away = false }: { player: LudoPlay
   );
 }
 
-function RaceLane({ player, progress, leading }: { player: LudoPlayer; progress: number; leading: boolean }) {
+const PLAYER_DOT: Record<PlayerColor, string> = {
+  red: 'bg-player-red',
+  green: 'bg-player-green',
+  yellow: 'bg-player-yellow',
+  blue: 'bg-player-blue',
+};
+
+interface RaceStanding {
+  player: LudoPlayer;
+  progress: number;
+}
+
+interface RaceState {
+  /** Leader last, so their marker is drawn on top when markers overlap. */
+  standings: RaceStanding[];
+  /** Null while nobody has moved, or when the lead is shared. */
+  leader: RaceStanding | null;
+  best: number;
+}
+
+function raceState(game: LudoGame): RaceState {
+  const standings = game.players.map((player) => ({ player, progress: playerProgress(player) })).sort((a, b) => a.progress - b.progress);
+  const top = standings[standings.length - 1];
+  const tied = standings.filter((standing) => standing.progress === top.progress).length > 1;
+  return { standings, leader: top.progress > 0 && !tied ? top : null, best: top.progress };
+}
+
+/** Room for the markers plus the leader's crown above theirs. */
+const RACE_ROW_HEIGHT = 26;
+const RACE_PIN_SIZE = 18;
+const RACE_PIN_TOP = RACE_ROW_HEIGHT - RACE_PIN_SIZE;
+const RACE_TRACK_HEIGHT = 10;
+const RACE_CROWN_SIZE = 11;
+const RACE_STRIPES = 20;
+
+/** One player's marker on the shared bar, in their board colour; the leader's wears a crown. */
+function RacePin({ standing, trackWidth, leading, isYou }: {
+  standing: RaceStanding;
+  trackWidth: SharedValue<number>;
+  leading: boolean;
+  isYou: boolean;
+}) {
+  const gold = useThemeColor('--color-gold-light');
+  const shown = useSharedValue(standing.progress);
+  useEffect(() => {
+    shown.set(withSpring(standing.progress, spring.gentle));
+  }, [standing.progress, shown]);
+  const style = useAnimatedStyle(() => {
+    const x = trackWidth.get() * shown.get() - RACE_PIN_SIZE / 2;
+    return { transform: [{ translateX: Math.min(Math.max(0, x), Math.max(0, trackWidth.get() - RACE_PIN_SIZE)) }] };
+  });
+  const initial = isYou ? 'Y' : standing.player.name.trim().charAt(0).toUpperCase() || '?';
+  return (
+    <Animated.View
+      className={cn(
+        'absolute left-0 items-center justify-center rounded-full border-2',
+        PLAYER_DOT[standing.player.color],
+        leading ? 'border-gold-pale shadow-glow-gold' : 'border-night-deep',
+      )}
+      style={[{ top: RACE_PIN_TOP, width: RACE_PIN_SIZE, height: RACE_PIN_SIZE }, style]}>
+      {leading && (
+        <View className="absolute" style={{ top: -RACE_CROWN_SIZE - 2, left: (RACE_PIN_SIZE - 4 - RACE_CROWN_SIZE) / 2 }}>
+          <Crown size={RACE_CROWN_SIZE} color={gold} fill={gold} />
+        </View>
+      )}
+      <AppText variant="micro">{initial}</AppText>
+    </Animated.View>
+  );
+}
+
+function RaceBar({ race, myColor }: { race: RaceState; myColor: PlayerColor | undefined }) {
   const gold = useThemeColor('--color-gold-light');
   const trackWidth = useSharedValue(0);
-  const shown = useSharedValue(progress);
+  const best = useSharedValue(race.best);
   useEffect(() => {
-    shown.set(withSpring(progress, spring.gentle));
-  }, [progress, shown]);
-  const fillStyle = useAnimatedStyle(() => ({ width: Math.max(8, trackWidth.get() * shown.get()) }));
+    best.set(withSpring(race.best, spring.gentle));
+  }, [race.best, best]);
+  const fillStyle = useAnimatedStyle(() => ({ width: trackWidth.get() * best.get() }));
+  const { leader } = race;
 
   return (
-    <View className="w-[47%] flex-row items-center gap-1.5">
-      <View className={cn('h-2 w-2 rounded-full border', PLAYER_TUBE[player.color], leading ? 'border-gold-pale' : 'border-highlight')} />
-      <View className="h-1.5 flex-1 overflow-hidden rounded-full bg-track" onLayout={(event) => trackWidth.set(event.nativeEvent.layout.width)}>
-        <Animated.View className={cn('h-full overflow-hidden rounded-full', PLAYER_TUBE[player.color])} style={fillStyle}>
-          <View className="absolute inset-x-1 top-0 h-[40%] rounded-full bg-highlight" />
-        </Animated.View>
+    <View className="flex-row items-center gap-2" style={{ height: RACE_ROW_HEIGHT }}>
+      <View className="flex-1 self-stretch" onLayout={(event) => trackWidth.set(event.nativeEvent.layout.width)}>
+        <View
+          className="absolute inset-x-0 overflow-hidden rounded-full border border-gold-faint bg-track"
+          style={{ top: RACE_PIN_TOP + (RACE_PIN_SIZE - RACE_TRACK_HEIGHT) / 2, height: RACE_TRACK_HEIGHT }}>
+          <Animated.View className="h-full overflow-hidden rounded-full bg-gradient-progress" style={fillStyle}>
+            <View pointerEvents="none" className="absolute inset-0 flex-row gap-3 pl-1">
+              {Array.from({ length: RACE_STRIPES }, (_, index) => (
+                <View key={index} className="h-full w-1.5 bg-highlight-soft" style={{ transform: [{ skewX: '-25deg' }] }} />
+              ))}
+            </View>
+          </Animated.View>
+        </View>
+        {race.standings.map((standing) => (
+          <RacePin
+            key={standing.player.color}
+            standing={standing}
+            trackWidth={trackWidth}
+            leading={standing === leader}
+            isYou={standing.player.color === myColor}
+          />
+        ))}
       </View>
-      <View className="w-9 flex-row items-center justify-end gap-0.5">
-        {leading && <Crown size={9} color={gold} fill={gold} />}
-        <AppText variant="micro" tone={player.color}>
-          {Math.round(progress * 100)}%
-        </AppText>
+      <View className="min-w-[64px] flex-row items-center justify-end gap-1 self-end" style={{ height: RACE_PIN_SIZE }}>
+        {leader ? (
+          <>
+            <Crown size={12} color={gold} fill={gold} />
+            <AppText variant="caption" tone={leader.player.color} numberOfLines={1} className="shrink">
+              {leader.player.color === myColor ? 'You lead' : `${leader.player.name} leads`}
+            </AppText>
+          </>
+        ) : (
+          <AppText variant="caption" tone="soft">
+            {race.best > 0 ? 'Tied lead' : 'Start!'}
+          </AppText>
+        )}
       </View>
     </View>
   );
 }
 
-function VictoryRace({ game, modeLabel, clock }: { game: LudoGame; modeLabel: string; clock: string }) {
+function VictoryRace({ game, myColor, modeLabel, clock }: { game: LudoGame; myColor: PlayerColor | undefined; modeLabel: string; clock: string }) {
   const gold = useThemeColor('--color-gold-light');
-  const progress = game.players.map(playerProgress);
-  const best = Math.max(...progress);
+  const race = raceState(game);
+  const lead = race.leader
+    ? `${race.leader.player.color === myColor ? 'You lead' : `${race.leader.player.name} leads`}.`
+    : 'Nobody leads yet.';
   return (
-    <View className="w-full gap-1 rounded-card border border-gold-line bg-glass px-3 py-1.5">
+    <View
+      accessible
+      accessibilityLabel={`Race to victory, ${modeLabel}, ${clock}. ${lead}`}
+      className="w-full gap-1 rounded-card border-2 border-gold-light bg-gradient-glass px-3 py-1.5 shadow-glow-gold">
+      <View pointerEvents="none" className="absolute inset-[3px] rounded-card-inner border border-gold-faint" />
       <View className="flex-row items-center gap-1.5">
-        <Flame size={13} color={gold} fill={gold} />
-        <AppText variant="overline" tone="gold" className="flex-1">
+        <Trophy size={15} color={gold} fill={gold} fillOpacity={0.35} strokeWidth={2.2} />
+        <AppText variant="overline" tone="gold" numberOfLines={1}>
           Race to Victory
         </AppText>
-        <View className="flex-row items-center gap-1.5 rounded-full border border-gold-faint bg-input px-2 py-0.5">
-          <AppText variant="micro" tone="soft" numberOfLines={1}>
-            {modeLabel}
-          </AppText>
-          <View className="h-2.5 w-px bg-gold-line" />
-          <Clock size={10} color={gold} strokeWidth={2.4} />
-          <AppText variant="micro" tone="gold">
-            {clock}
-          </AppText>
-        </View>
+        <View className="h-3.5 w-px bg-gold-line" />
+        <AppText variant="caption" tone="heading" numberOfLines={1} className="flex-1">
+          {modeLabel}
+        </AppText>
+        <View className="h-3.5 w-px bg-gold-line" />
+        <Clock size={12} color={gold} strokeWidth={2.4} />
+        <AppText variant="caption" tone="heading">
+          {clock}
+        </AppText>
       </View>
-      <View className="flex-row flex-wrap justify-between gap-y-1">
-        {game.players.map((player, index) => (
-          <RaceLane key={player.color} player={player} progress={progress[index]} leading={best > 0 && progress[index] === best} />
-        ))}
-      </View>
+      <RaceBar race={race} myColor={myColor} />
     </View>
   );
 }
@@ -261,7 +358,7 @@ function motivation(game: LudoGame, myColor: PlayerColor | undefined): string {
   return `${leader.player.name} leads the race. Catch them!`;
 }
 
-type MomentKind = 'home' | 'capture' | 'six' | 'oops';
+type MomentKind = 'home' | 'capture' | 'six' | 'oops' | 'safe' | 'release' | 'lane';
 
 interface Moment {
   kind: MomentKind;
@@ -275,21 +372,115 @@ function nameFor(game: LudoGame, color: PlayerColor, myColor: PlayerColor | unde
   return game.players.find((player) => player.color === color)?.name ?? color;
 }
 
+/** Title and subtitle pairs for a token reaching home; `{name}` becomes the player. One is picked per move so they vary. */
+const HOME_LINES: readonly [string, string][] = [
+  ['Awesome! 🎉', 'Congratulations, {name}! 🥳'],
+  ['Brilliant Move! 🌟', 'You are on fire 🔥'],
+  ['Fantastic! ✨', 'One step closer to the crown 👑'],
+  ['Nailed It! 🙌', 'Keep the party going 🎊'],
+  ['Superb! 💫', 'Way to go, {name}! 🚀'],
+];
+const LAST_ONE_HOME_LINES: readonly [string, string][] = [
+  ['So Close! 🔥', 'Victory is calling 🏆'],
+  ['Almost There! ⚡', 'The crown is within reach 👑'],
+];
+const FINAL_HOME_LINES: readonly [string, string][] = [['Champion! 🏆', 'Congratulations, {name}! 🎉']];
+const RIVAL_HOME_LINES: readonly [string, string][] = [
+  ['Rival Scores! 😬', '{name} is pulling ahead'],
+  ['Watch Out! ⏳', '{name} is getting closer'],
+  ['Uh-oh! 😮', 'Time to strike back ⚔️'],
+];
+
+const SIX_LINES: readonly [string, string][] = [
+  ['Boom! 🎲', 'Roll again, superstar ✨'],
+  ['Jackpot! 💰', 'The dice love you 💖'],
+  ['High Roller! 🎯', 'Bonus roll unlocked ⚡'],
+  ['Sixer! 🔥', 'Keep that streak alive 🚀'],
+];
+const RIVAL_SIX_LINES: readonly [string, string][] = [
+  ['Big Roll! 😮', '{by} is on a roll'],
+  ['Heads Up! 👀', '{by} gets a bonus roll'],
+];
+const STRIKE_LINES: readonly [string, string][] = [
+  ['Gotcha! 😎', '{victim} never saw it coming'],
+  ['Boom! 💥', 'What a strike, {by}! ⚔️'],
+  ['Knockout! 🥊', 'Nothing can stop you 🔥'],
+  ['Oops, Sorry! 😂', 'Better luck next time, {victim} 🙈'],
+];
+const HIT_LINES: readonly [string, string][] = [
+  ['Ouch! 😵', '{by} got you this time'],
+  ['No Way! 😱', 'Revenge time ⚔️'],
+  ['Oh No! 💔', 'Shake it off and fight back 💪'],
+];
+const CLASH_LINES: readonly [string, string][] = [
+  ['Clash! ⚔️', '{by} strikes {victim}'],
+  ['Showdown! 💥', '{by} is on the attack'],
+];
+const THREE_SIXES_LINES: readonly [string, string][] = [
+  ['Too Hot! 🥵', 'The dice need a break 🧊'],
+  ['Whoa There! 😵', 'Next player is up ⏭️'],
+];
+
+const SAFE_LINES: readonly [string, string][] = [
+  ['Untouchable! 🛡️', 'Main character energy ✨'],
+  ['No Cap! 🧢', 'Chillin like a villain 😎'],
+  ['Vibe Check ✅', 'Zero stress, all slay 💅'],
+  ['Big Brain! 🧠', 'That move was fr fr 💯'],
+  ['Slay! 💚', 'They could never, {name} 💅'],
+  ['Built Different 😤', 'Living rent free here 🏝️'],
+];
+const RELEASE_LINES: readonly [string, string][] = [
+  ["Let's Go! 🚀", 'Into the race, {name}! 🏁'],
+  ['Here We Go! 💨', 'The adventure starts now ✨'],
+  ['Unleashed! ⚡', 'Time to make some moves 😎'],
+];
+const LANE_LINES: readonly [string, string][] = [
+  ['Final Stretch! 🏁', 'The finish line is calling 🏆'],
+  ['Victory Lane! 🌈', 'Nobody can stop you now 💪'],
+];
+
+/** The popup for the latest action, worded for whoever holds this phone: cheering them, warning them, or neutral. */
 function momentFor(game: LudoGame, myColor: PlayerColor | undefined): Moment | null {
   const name = (color: PlayerColor) => nameFor(game, color, myColor);
+  // Your own wins are cheered with "champ"; in Pass & Play the player's name is used.
+  const cheer = (color: PlayerColor) => (color === myColor ? 'champ' : name(color));
+  // A different line each move, so the same moment doesn't always say the same thing.
+  const pick = (kind: MomentKind, lines: readonly [string, string][], names: { by?: string; victim?: string; name?: string }): Moment => {
+    const [title, subtitle] = lines[game.actionCount % lines.length];
+    const filled = subtitle
+      .replace('{by}', names.by ?? '')
+      .replace('{victim}', names.victim ?? '')
+      .replace('{name}', names.name ?? '');
+    return { kind, title, subtitle: filled };
+  };
+  const isRival = (color: PlayerColor) => myColor !== undefined && color !== myColor;
   const event = game.event;
+
   if (event?.type === 'home') {
     const player = game.players.find((candidate) => candidate.color === event.color);
     const left = player ? TOKENS_PER_PLAYER - homeCount(player) : 0;
-    const subtitle = left === 0 ? 'All four home!' : left === 1 ? 'One more to glory!' : `${name(event.color)} +20 points`;
-    return { kind: 'home', title: 'Token Home!', subtitle };
+    const lines = isRival(event.color) ? RIVAL_HOME_LINES : left === 0 ? FINAL_HOME_LINES : left === 1 ? LAST_ONE_HOME_LINES : HOME_LINES;
+    return pick('home', lines, { name: cheer(event.color) });
   }
   if (event?.type === 'capture') {
-    const victim = event.victim === myColor ? 'you' : name(event.victim);
-    return { kind: 'capture', title: 'Captured!', subtitle: `${name(event.by)} sent ${victim} back` };
+    const names = { by: cheer(event.by), victim: name(event.victim) };
+    if (event.victim === myColor) return pick('capture', HIT_LINES, { by: name(event.by) });
+    return pick('capture', isRival(event.by) ? CLASH_LINES : STRIKE_LINES, names);
   }
-  if (event?.type === 'three-sixes') return { kind: 'oops', title: 'Three Sixes!', subtitle: 'Turn lost' };
-  if (game.phase === 'move' && game.dice === 6) return { kind: 'six', title: 'Lucky Six!', subtitle: 'Move, then roll again' };
+  if (event?.type === 'three-sixes') return pick('oops', THREE_SIXES_LINES, {});
+  if (game.phase === 'move' && game.dice === 6) {
+    const roller = currentPlayer(game).color;
+    return pick('six', isRival(roller) ? RIVAL_SIX_LINES : SIX_LINES, { by: name(roller) });
+  }
+  // Quieter moments, only for this phone's own moves, so opponents' turns don't flood the board with popups.
+  const move = game.lastMove;
+  if (move && move.action === game.actionCount && !isRival(move.color)) {
+    const names = { name: cheer(move.color) };
+    if (move.from === YARD) return pick('release', RELEASE_LINES, names);
+    if (move.from <= LAST_TRACK_POSITION && move.to > LAST_TRACK_POSITION && move.to < HOME) return pick('lane', LANE_LINES, names);
+    const cell = trackCell(move.color, move.to);
+    if (cell !== null && isSafeCell(cell)) return pick('safe', SAFE_LINES, names);
+  }
   return null;
 }
 
@@ -298,6 +489,9 @@ const MOMENT_PILL: Record<MomentKind, string> = {
   capture: 'bg-burgundy border-player-red-light',
   six: 'bg-glass border-gold-light',
   oops: 'bg-burgundy-dark border-burgundy-light',
+  safe: 'bg-emerald border-player-green-light',
+  release: 'bg-mode-blue-face border-mode-blue',
+  lane: 'bg-glass border-gold-light',
 };
 
 function Spark({ angle, burst, color }: { angle: number; burst: SharedValue<number>; color: string }) {
@@ -316,8 +510,64 @@ function Spark({ angle, burst, color }: { angle: number; burst: SharedValue<numb
   return <Animated.View className="absolute h-2 w-2 rounded-[1px]" style={[{ backgroundColor: color }, style]} />;
 }
 
-function MomentBurst({ moment, delayMs }: { moment: Moment; delayMs: number }) {
-  const [goldColor, redColor, paleColor] = useThemeColors(['--color-gold-light', '--color-player-red-light', '--color-gold-pale']);
+type ConfettiMotion = 'rain' | 'burst';
+
+interface MomentEffect {
+  hero: string;
+  confetti: readonly string[];
+  motion: ConfettiMotion;
+  spark: ColorToken;
+}
+
+/** The big emoji, the emoji confetti thrown across the board and the spark colour for each moment. */
+const MOMENT_FX: Record<MomentKind, MomentEffect> = {
+  home: { hero: '🏠', confetti: ['🎉', '⭐', '🏆', '✨', '🎊'], motion: 'rain', spark: '--color-gold-light' },
+  capture: { hero: '💥', confetti: ['💥', '⚔️', '💢', '😵'], motion: 'burst', spark: '--color-player-red-light' },
+  six: { hero: '🎲', confetti: ['🎲', '✨', '🔥', '⭐'], motion: 'burst', spark: '--color-gold-pale' },
+  oops: { hero: '😵', confetti: [], motion: 'burst', spark: '--color-player-red-light' },
+  safe: { hero: '🛡️', confetti: ['🛡️', '💚', '✨', '⭐'], motion: 'burst', spark: '--color-player-green-light' },
+  release: { hero: '🚀', confetti: ['🚀', '💨', '✨', '⚡'], motion: 'burst', spark: '--color-mode-blue' },
+  lane: { hero: '🏁', confetti: ['🏁', '🌈', '⭐', '✨'], motion: 'rain', spark: '--color-gold-light' },
+};
+
+/** Spread-out but repeatable numbers from 0 to 1, so pieces land in the same pattern every time. */
+function scatter(index: number, salt: number): number {
+  return ((index * 73 + salt * 31) % 100) / 100;
+}
+
+function ConfettiPiece({ emoji, index, motion, size, delayMs }: { emoji: string; index: number; motion: ConfettiMotion; size: number; delayMs: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.set(withDelay(delayMs + index * CONFETTI_STAGGER_MS, withTiming(1, { duration: CONFETTI_MS, easing: Easing.out(Easing.quad) })));
+  }, [t, delayMs, index]);
+  // Worked out here, not in the animated style: that runs on the UI thread and can only call worklets.
+  const spin = (scatter(index, 3) - 0.5) * 540;
+  const rainX = (scatter(index, 1) - 0.5) * size * 0.9;
+  const angle = (index / CONFETTI_PIECES) * Math.PI * 2 + scatter(index, 2);
+  const maxReach = size * (0.22 + scatter(index, 5) * 0.25);
+  const style = useAnimatedStyle(() => {
+    const p = t.get();
+    if (motion === 'rain') {
+      const x = rainX + Math.sin(p * Math.PI * 2 + index) * 12;
+      const y = -size * 0.55 + p * size * 1.05;
+      return { opacity: p > 0 && p < 0.92 ? 1 : 0, transform: [{ translateX: x }, { translateY: y }, { rotate: `${spin * p}deg` }] };
+    }
+    const reach = maxReach * p;
+    return {
+      opacity: p > 0 ? 1 - p * p : 0,
+      transform: [{ translateX: Math.cos(angle) * reach }, { translateY: Math.sin(angle) * reach }, { rotate: `${spin * p}deg` }, { scale: 0.5 + p * 0.8 }],
+    };
+  });
+  return (
+    <Animated.View className="absolute" style={style}>
+      <AppText style={{ fontSize: 22, lineHeight: 28 }}>{emoji}</AppText>
+    </Animated.View>
+  );
+}
+
+function MomentBurst({ moment, delayMs, size }: { moment: Moment; delayMs: number; size: number }) {
+  const fx = MOMENT_FX[moment.kind];
+  const sparkColor = useThemeColor(fx.spark);
   const burst = useSharedValue(0);
   const pop = useSharedValue(0);
   useEffect(() => {
@@ -329,11 +579,25 @@ function MomentBurst({ moment, delayMs }: { moment: Moment; delayMs: number }) {
     return { opacity: b > 0 ? (1 - b) * 0.9 : 0, transform: [{ scale: 0.3 + b * 1.5 }] };
   });
   const pillStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.get()), transform: [{ scale: 0.4 + pop.get() * 0.6 }] }));
-  const sparkColor = moment.kind === 'capture' || moment.kind === 'oops' ? redColor : moment.kind === 'six' ? paleColor : goldColor;
+  // The emoji overshoots with the pop and wiggles while it settles.
+  const heroStyle = useAnimatedStyle(() => {
+    const p = pop.get();
+    return { opacity: Math.min(1, p), transform: [{ scale: 0.2 + p * 0.95 }, { rotate: `${Math.sin(p * Math.PI * 3) * 14}deg` }] };
+  });
   const onGold = moment.kind === 'home';
 
   return (
     <View pointerEvents="none" className="absolute inset-0 items-center justify-center" style={MOMENT_LAYER}>
+      {Array.from({ length: fx.confetti.length > 0 ? CONFETTI_PIECES : 0 }, (_, index) => (
+        <ConfettiPiece
+          key={index}
+          emoji={fx.confetti[index % fx.confetti.length]}
+          index={index}
+          motion={fx.motion}
+          size={size}
+          delayMs={delayMs}
+        />
+      ))}
       {moment.kind !== 'oops' && (
         <>
           <Animated.View className="absolute h-24 w-24 rounded-full border-4" style={[{ borderColor: sparkColor }, ringStyle]} />
@@ -342,6 +606,11 @@ function MomentBurst({ moment, delayMs }: { moment: Moment; delayMs: number }) {
           ))}
         </>
       )}
+      <Animated.View style={heroStyle}>
+        <AppText style={{ fontSize: 52, lineHeight: 62 }} accessibilityElementsHidden>
+          {fx.hero}
+        </AppText>
+      </Animated.View>
       <Animated.View className={cn('items-center rounded-card border-2 px-5 py-2', MOMENT_PILL[moment.kind])} style={pillStyle}>
         <AppText variant="h2" tone={onGold ? 'onGold' : 'heading'} raised={!onGold}>
           {moment.title}
@@ -620,7 +889,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
           <View className="h-11 w-11" />
         </View>
 
-        <VictoryRace game={game} modeLabel={modeLabel} clock={clock} />
+        <VictoryRace game={game} myColor={myColor} modeLabel={modeLabel} clock={clock} />
 
         <View
           className="w-full flex-1 items-center justify-center"
@@ -633,7 +902,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
               </View>
               <View style={{ width: boardSize, height: boardSize }}>
                 <LudoBoard game={game} size={boardSize} movableTokens={movable} onMoveToken={controller.move} />
-                {moment && <MomentBurst key={game.actionCount} moment={moment} delayMs={walkMs} />}
+                {moment && <MomentBurst key={game.actionCount} moment={moment} delayMs={walkMs} size={boardSize} />}
                 {Object.values(reactions.shown).map((reaction) => reaction && <ReactionBubble key={reaction.id} reaction={reaction} boardSize={boardSize} />)}
               </View>
               <View className="flex-row gap-2">

@@ -1,4 +1,5 @@
 // There is no RLS yet, so any signed-in phone could read or change these rows.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { PostgrestError, RealtimeChannel } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -162,6 +163,32 @@ async function createWithWelcome(user: User): Promise<PlayerRecord> {
 export async function fetchMyRecord(): Promise<PlayerRecord> {
   const user = await requireUser();
   return (await readRecord(user.id)) ?? createWithWelcome(user);
+}
+
+/** Only players who got the gift recently see the popup, so long-time players never get it out of the blue. */
+const WELCOME_POPUP_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const welcomeSeenKey = (userId: string) => `welcome-kit-seen:${userId}`;
+
+/** Whether to show the Welcome Kit popup: the gift was given lately and this phone hasn't shown it yet. */
+export async function shouldShowWelcomeKit(): Promise<boolean> {
+  const user = await requireUser();
+  if ((await AsyncStorage.getItem(welcomeSeenKey(user.id))) !== null) return false;
+  const { data, error } = await supabase
+    .from('reward_claims')
+    .select('claimed_at')
+    .eq('user_id', user.id)
+    .eq('reward_key', 'welcome')
+    .eq('period', 'once')
+    .maybeSingle();
+  if (error) failWith(error);
+  if (!isRecord(data) || typeof data.claimed_at !== 'string') return false;
+  return Date.now() - new Date(data.claimed_at).getTime() < WELCOME_POPUP_DAYS * DAY_MS;
+}
+
+export async function markWelcomeKitSeen(): Promise<void> {
+  const user = getCachedUser();
+  if (user) await AsyncStorage.setItem(welcomeSeenKey(user.id), '1');
 }
 
 /** Adds coins and diamonds to the signed-in player's wallet. */

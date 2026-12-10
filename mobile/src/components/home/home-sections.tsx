@@ -14,12 +14,15 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Modal, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { RewardArt } from '@/components/game/ludo-victory-screen';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
+import { Button } from '@/components/ui/button';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
+import { formatCount, WELCOME_REWARD } from '@/services/player-service';
 import { enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
@@ -27,10 +30,6 @@ export interface PlayerStats {
   score: number;
   coins: number;
   gems: number;
-}
-
-function formatCount(value: number): string {
-  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
 function NotificationDot({ className }: { className?: string }) {
@@ -320,5 +319,53 @@ export function RewardsRow({ onSelect }: { onSelect: (reward: Reward) => void })
         <RewardTile key={tile.reward} {...tile} onPress={() => onSelect(tile.reward)} />
       ))}
     </Animated.View>
+  );
+}
+
+function WelcomeTile({ kind, amount, label }: { kind: 'coins' | 'gems'; amount: string; label: string }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${amount} ${label}`}
+      className="flex-1 items-center gap-1 rounded-input border border-gold-line bg-gradient-night px-2 py-3">
+      <RewardArt kind={kind} size={46} />
+      <AppText variant="h2" tone="heading">
+        +{amount}
+      </AppText>
+      <AppText variant="caption" tone="soft">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** Shown once after sign-up, so new players know the welcome coins and diamond are already in their wallet. */
+export function WelcomeKitModal({ visible, name, onCollect }: { visible: boolean; name: string; onCollect: () => void }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onCollect}>
+      <View className="flex-1 items-center justify-center bg-shadow px-6">
+        <Animated.View
+          entering={enter.pop(0)}
+          accessibilityViewIsModal
+          className="w-full max-w-sm items-center gap-3 rounded-card border-2 border-gold-light bg-gradient-glass p-5 shadow-glow-gold">
+          <View pointerEvents="none" className="absolute inset-[4px] rounded-card-inner border border-gold-faint" />
+          <RewardArt kind="chest" size={96} />
+          <AppText variant="fancyTitle" tone="heading" align="center" raised accessibilityRole="header">
+            Welcome Kit!
+          </AppText>
+          <AppText variant="body" tone="soft" align="center">
+            {`Welcome to Ludo Arena, ${name}! 🎉 Here's a little something to get you rolling 🎲`}
+          </AppText>
+          <View className="w-full flex-row gap-2.5">
+            <WelcomeTile kind="coins" amount={formatCount(WELCOME_REWARD.coins)} label="Coins" />
+            <WelcomeTile kind="gems" amount={String(WELCOME_REWARD.gems)} label={WELCOME_REWARD.gems === 1 ? 'Diamond' : 'Diamonds'} />
+          </View>
+          <AppText variant="caption" tone="gold" align="center">
+            Already added to your wallet ✨
+          </AppText>
+          <Button label="Let's Play!" onPress={onCollect} />
+        </Animated.View>
+      </View>
+    </Modal>
   );
 }

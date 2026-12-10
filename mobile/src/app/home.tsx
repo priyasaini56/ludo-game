@@ -9,6 +9,7 @@ import {
   HomeTopBar,
   RejoinBanner,
   RewardsRow,
+  WelcomeKitModal,
   type PlayerStats,
   type Reward,
   type TopBarAction,
@@ -16,8 +17,8 @@ import {
 import { FormMessage } from '@/components/ui/form-message';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColor } from '@/hooks/use-theme-color';
-import { getCachedUser, restoreSession, type User } from '@/services/auth-service';
-import { fetchMyRecord, goOnline, type PlayerRecord } from '@/services/player-service';
+import { getCachedUser, restoreSession, verifySession, type User } from '@/services/auth-service';
+import { fetchMyRecord, goOnline, markWelcomeKitSeen, shouldShowWelcomeKit, type PlayerRecord } from '@/services/player-service';
 import { fetchMyRooms, type MyRoom, type Room } from '@/services/room-service';
 
 const NOTICE_MS = 2500;
@@ -63,6 +64,7 @@ export default function HomeScreen() {
   const [heroSpace, setHeroSpace] = useState(0);
   const [record, setRecord] = useState<PlayerRecord | null>(null);
   const [hostedRoom, setHostedRoom] = useState<MyRoom | null>(null);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const stats = toHomeStats(record);
   const { width, height } = useWindowDimensions();
   const spinnerColor = useThemeColor('--color-gold');
@@ -93,10 +95,17 @@ export default function HomeScreen() {
     useCallback(() => {
       if (!user) return;
       let active = true;
-      fetchMyRecord().then(
-        (loaded) => active && setRecord(loaded),
-        () => undefined, // Keep the last numbers shown; the Profile page reports load errors.
-      );
+      void verifySession();
+      fetchMyRecord()
+        .then((loaded) => {
+          if (active) setRecord(loaded);
+          // Loading the record is what gives a new player their welcome gift, so check for the popup after it.
+          return shouldShowWelcomeKit();
+        })
+        .then(
+          (show) => active && show && setWelcomeOpen(true),
+          () => undefined, // Keep the last numbers shown; the Profile page reports load errors.
+        );
       // The host of a room they stepped away from (but never closed) gets a Rejoin banner.
       fetchMyRooms().then(
         (rooms) => active && setHostedRoom(pickHostedRoom(rooms)),
@@ -171,6 +180,14 @@ export default function HomeScreen() {
           else if (reward === 'daily') router.push('/rewards');
           else if (reward === 'achievements') router.push('/achievements');
           else announceComingSoon(reward);
+        }}
+      />
+      <WelcomeKitModal
+        visible={welcomeOpen}
+        name={user.name}
+        onCollect={() => {
+          setWelcomeOpen(false);
+          void markWelcomeKitSeen().catch(() => undefined);
         }}
       />
     </Screen>

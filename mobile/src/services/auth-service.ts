@@ -1,4 +1,5 @@
 import { isAuthApiError, isAuthRetryableFetchError, type AuthError, type User as SupabaseUser } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 
 import { supabase } from '@/services/supabase-client';
 import { normalizeEmail, type LoginValues, type SignupValues } from '@/utils/validation';
@@ -71,13 +72,64 @@ export function getCachedUser(): User | null {
   return currentUser;
 }
 
+type AccountCheck = { status: 'ok'; user: SupabaseUser } | { status: 'gone' } | { status: 'offline' };
+
+/** Asks Supabase whether the saved login still works; the saved session alone can outlive a deleted account. */
+async function checkAccount(): Promise<AccountCheck> {
+  const { data, error } = await supabase.auth.getUser();
+  if (!error) return { status: 'ok', user: data.user };
+  // 401/403/404 mean the account was deleted or the login revoked; anything else (no signal) keeps the player in.
+  if (isAuthApiError(error) && [401, 403, 404].includes(error.status)) return { status: 'gone' };
+  return { status: 'offline' };
+}
+
 export async function restoreSession(): Promise<User | null> {
   if (currentUser) return currentUser;
   const { data } = await supabase.auth.getSession();
-  return data.session ? startSession(data.session.user) : null;
+  if (!data.session) return null;
+  const check = await checkAccount();
+  if (check.status === 'gone') {
+    await supabase.auth.signOut({ scope: 'local' });
+    return null;
+  }
+  return startSession(check.status === 'ok' ? check.user : data.session.user);
+}
+
+let onSessionLost: (() => void) | null = null;
+
+/** The signed-in player lost their login without choosing to (account deleted, login revoked or expired). */
+function loseSession(): void {
+  if (!currentUser) return;
+  currentUser = null;
+  onSessionLost?.();
+}
+
+/** Logs the player out on this phone if their account no longer exists on the server. */
+export async function verifySession(): Promise<void> {
+  if (!currentUser) return;
+  if ((await checkAccount()).status !== 'gone') return;
+  await supabase.auth.signOut({ scope: 'local' });
+  loseSession();
+}
+
+/** Calls `onLost` when the login ends by itself; checks the account again whenever the app comes back to the front. */
+export function watchSession(onLost: () => void): () => void {
+  onSessionLost = onLost;
+  const auth = supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') loseSession();
+  });
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'active') void verifySession();
+  });
+  return () => {
+    onSessionLost = null;
+    auth.data.subscription.unsubscribe();
+    appState.remove();
+  };
 }
 
 export async function logOut(): Promise<void> {
+  // Cleared first, so the sign-out event isn't treated as a lost session.
   currentUser = null;
   await supabase.auth.signOut();
 }

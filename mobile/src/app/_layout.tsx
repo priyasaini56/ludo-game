@@ -1,13 +1,15 @@
 import '@/global.css';
 
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { watchSession } from '@/services/auth-service';
 import { preloadSounds } from '@/services/game-sounds';
+import { goOffline } from '@/services/player-service';
 import { appFonts } from '@/theme/fonts';
 
 SplashScreen.preventAutoHideAsync();
@@ -25,6 +27,15 @@ export default function RootLayout() {
   useEffect(() => {
     preloadSounds();
   }, []);
+  useEffect(
+    () =>
+      watchSession(() => {
+        goOffline();
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/login');
+      }),
+    [],
+  );
 
   if (!isReady) return null;
 
