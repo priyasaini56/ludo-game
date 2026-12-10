@@ -22,7 +22,6 @@ export interface BouncyPressableProps extends Omit<PressableProps, 'style'> {
   sound?: boolean;
 }
 
-/** Base for every tappable surface: springy press-in scale, a light haptic tap and a soft click. */
 export function BouncyPressable({
   className,
   style,

@@ -10,7 +10,6 @@ import type { PlayerColor } from '@/types/game';
 const VIEW_WIDTH = 400;
 const VIEW_HEIGHT = 236;
 
-/** Stage height as a fraction of its width. */
 export const BOARD_STAGE_ASPECT = VIEW_HEIGHT / VIEW_WIDTH;
 
 /** Board corners in perspective: the far edge is narrower than the near edge. */
@@ -23,7 +22,6 @@ interface BoardGeometry {
   nearRight: number;
 }
 
-/** The board on the pedestal, seen from above. */
 const BOARD: BoardGeometry = { farY: 86, nearY: 182, farLeft: 112, farRight: 288, nearLeft: 44, nearRight: 356 };
 const BOARD_THICKNESS = 10;
 const GRID = 15;
@@ -56,7 +54,6 @@ interface Point {
 interface Projector {
   /** Grid position (columns across, rows from the far edge) to view-box coordinates. */
   project: (col: number, row: number) => Point;
-  /** Polygon points for a block of cells. */
   quad: (col: number, row: number, cols?: number, rows?: number) => string;
 }
 
@@ -121,17 +118,11 @@ interface DieFace {
   fill: string;
 }
 
-/** Front-facing cube: front face square to the viewer, with the top and right faces receding up and to the right. */
 const DIE_FRONT = { origin: [34, 50], across: [42, 5], down: [-3, 42] } as const;
-/** How far the cube goes back into the picture. */
 const DIE_DEPTH = [15, -17] as const;
-/** The gold orbit ring around the die, tilted slightly. */
 const ORBIT = { cx: 60, cy: 74, rx: 56, ry: 13, tilt: -10 } as const;
 
-/**
- * Glowing white die (dark pips) with gold orbit rings and sparkles, drawn in a 120×120 box.
- * The die faces the viewer like a real die lying in the light; shared by the board stage and the splash.
- */
+/** Drawn in a 120×120 box; shared by the board stage and the splash. */
 function DieArt({ idPrefix }: { idPrefix: string }) {
   const [face, shade, side, pip, goldLight, goldPale] = useThemeColors([
     '--color-dice-face',
@@ -187,7 +178,6 @@ function DieArt({ idPrefix }: { idPrefix: string }) {
   );
 }
 
-/** A glowing die with gold orbit rings; it fades in once. */
 export function GlowingDice({ size }: { size: number }) {
   return (
     <Animated.View entering={enter.fade(2)} style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -196,7 +186,6 @@ export function GlowingDice({ size }: { size: number }) {
   );
 }
 
-/** Every colour the board and pawns need, resolved from the theme once per artwork. */
 function useBoardColors() {
   const [
     red, redLight, redDark, green, greenLight, greenDark, yellow, yellowLight, yellowDark, blue, blueLight, blueDark,
@@ -237,7 +226,6 @@ function PawnGradients({ idPrefix, shades }: { idPrefix: string; shades: BoardCo
   );
 }
 
-/** The Ludo board itself (yards, cross-shaped track, home triangles) drawn through a perspective projector. */
 function BoardSurface({ projector, colors, rimWidth = 2 }: { projector: Projector; colors: BoardColors; rimWidth?: number }) {
   const { project, quad } = projector;
   const { fills, line, goldLight } = colors;
@@ -273,7 +261,6 @@ function BoardSurface({ projector, colors, rimWidth = 2 }: { projector: Projecto
   );
 }
 
-/** Four-point gold twinkle centred on (x, y). */
 function Twinkle({ x, y, size = 6, color, opacity = 0.85 }: { x: number; y: number; size?: number; color: string; opacity?: number }) {
   const k = size * 0.27;
   return (
@@ -287,11 +274,9 @@ function Twinkle({ x, y, size = 6, color, opacity = 0.85 }: { x: number; y: numb
 
 export interface BoardStageProps {
   width: number;
-  /** Float a glowing die above the middle of the board. */
   showDice?: boolean;
 }
 
-/** The hero artwork: a Ludo board on a glowing gold pedestal with the four glossy pawns in their yards. */
 export function BoardStage({ width, showDice = true }: BoardStageProps) {
   const colors = useBoardColors();
   const { pawnShades, goldPale, goldLight, gold, goldDark, goldDeep, stone, stoneDark, ink, shine } = colors;
@@ -324,7 +309,6 @@ export function BoardStage({ width, showDice = true }: BoardStageProps) {
 
         <Ellipse cx={200} cy={130} rx={200} ry={110} fill="url(#stage-glow)" />
 
-        {/* Pedestal: gold drum with a dark stone top and a glowing rim. */}
         <Path
           d={`M${PEDESTAL.cx - PEDESTAL.rx} ${PEDESTAL.cy} V${PEDESTAL.cy + PEDESTAL.depth} A${PEDESTAL.rx} ${PEDESTAL.ry} 0 0 0 ${PEDESTAL.cx + PEDESTAL.rx} ${PEDESTAL.cy + PEDESTAL.depth} V${PEDESTAL.cy} Z`}
           fill="url(#stage-rim)"
@@ -339,7 +323,6 @@ export function BoardStage({ width, showDice = true }: BoardStageProps) {
         <Ellipse cx={PEDESTAL.cx} cy={PEDESTAL.cy} rx={PEDESTAL.rx} ry={PEDESTAL.ry} fill="url(#stage-top)" stroke={goldLight} strokeWidth={2.5} />
         <Ellipse cx={PEDESTAL.cx} cy={PEDESTAL.cy} rx={PEDESTAL.rx - 8} ry={PEDESTAL.ry - 6} fill="none" stroke={goldDark} strokeWidth={1} opacity={0.8} />
 
-        {/* Board slab and its near edge. */}
         <Polygon
           points={`${near.left.x},${near.left.y} ${near.right.x},${near.right.y} ${near.right.x},${near.right.y + BOARD_THICKNESS} ${near.left.x},${near.left.y + BOARD_THICKNESS}`}
           fill={goldDark}
@@ -368,7 +351,6 @@ export function BoardStage({ width, showDice = true }: BoardStageProps) {
 const LINEUP_WIDTH = 400;
 const LINEUP_HEIGHT = 250;
 
-/** PawnLineup height as a fraction of its width. */
 export const PAWN_LINEUP_ASPECT = LINEUP_HEIGHT / LINEUP_WIDTH;
 
 /** A board seen from low down, running off the bottom of the screen, so the pawns tower over it. */
@@ -382,7 +364,6 @@ const LINEUP: readonly { color: PlayerColor; x: number; y: number; scale: number
   { color: 'green', x: 314, y: 196, scale: 2 },
 ];
 
-/** Splash finale: the four glossy pawns standing tall on a glowing board that runs into the foreground. */
 export function PawnLineup({ width }: { width: number }) {
   const colors = useBoardColors();
   const { pawnShades, goldPale, goldLight, gold, ink, shine } = colors;
@@ -417,10 +398,9 @@ export function PawnLineup({ width }: { width: number }) {
         <Polygon points={projector.quad(0, 0, GRID, GRID)} fill="url(#lineup-fade)" />
         <Ellipse cx={200} cy={150} rx={190} ry={80} fill="url(#lineup-glow)" />
 
-        {/* A shaft of light falls on the centre of the board. */}
         <Polygon points="180,0 220,0 300,250 100,250" fill="url(#lineup-beam)" />
 
-        {/* Faint mirror images on the polished board, then the pawns themselves. */}
+        {/* Reflections first, so the pawns draw over them. */}
         {LINEUP.map(({ color, x, y, scale }) => (
           <G key={`reflection-${color}`} opacity={0.2} transform={`translate(0 ${y * 2 + 4}) scale(1 -1)`}>
             <Pawn idPrefix="lineup" color={color} x={x} y={y} scale={scale} ink={ink} shine={shine} />

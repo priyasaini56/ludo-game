@@ -14,11 +14,10 @@ export interface ScreenProps {
   /** Scrollable content for forms and long pages; keyboard-aware either way. */
   scroll?: boolean;
   contentClassName?: string;
-  /** Pinned below the content (e.g. a tab bar). It must pad itself for the bottom safe area, which the content then skips. */
+  /** Pinned below the content; it must pad itself for the bottom safe area, which the content then skips. */
   footer?: ReactNode;
 }
 
-/** Root wrapper for every screen: palace backdrop, safe-area padding and keyboard handling. */
 export function Screen({ children, bannerTop, decor, scroll = false, contentClassName, footer }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const safeAreaStyle = { paddingTop: insets.top, paddingBottom: footer ? 0 : insets.bottom };

@@ -1,11 +1,4 @@
-/**
- * Player progress in Supabase:
- * - `game_results`: one row per player per finished game (the Game History screen);
- * - `player_stats`: running totals (profile, home bar, leaderboard);
- * - `friends`: people met in online rooms.
- * Who is online right now comes from a Supabase Realtime presence channel; nothing about it is stored.
- * There is no RLS yet, so any signed-in phone could read or change these rows.
- */
+// There is no RLS yet, so any signed-in phone could read or change these rows.
 import type { PostgrestError, RealtimeChannel } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -13,10 +6,6 @@ import { rankPlayers, type LudoGame } from '@/game/ludo-rules';
 import { getCachedUser, restoreSession, type User } from '@/services/auth-service';
 import { isRecord, type RoomPlayer } from '@/services/room-service';
 import { supabase } from '@/services/supabase-client';
-
-// ---------------------------------------------------------------------------------------------------------
-// Rewards
-// ---------------------------------------------------------------------------------------------------------
 
 export interface Rewards {
   coins: number;
@@ -41,10 +30,6 @@ export function formatCount(value: number): string {
   return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------------------------------------
-
 const NETWORK_ERROR = "Can't reach the game server. Check your connection and try again.";
 const TABLE_MISSING_CODES = new Set(['PGRST205', '42P01']);
 const UNIQUE_VIOLATION = '23505';
@@ -67,10 +52,6 @@ async function requireUser(): Promise<User> {
 function numberOr(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Player totals
-// ---------------------------------------------------------------------------------------------------------
 
 export interface PlayerRecord {
   userId: string;
@@ -131,7 +112,6 @@ function toRecordRow(record: PlayerRecord) {
   };
 }
 
-/** The signed-in player's totals; a fresh, all-zero record before their first finished game. */
 export async function fetchMyRecord(): Promise<PlayerRecord> {
   const user = await requireUser();
   const { data, error } = await supabase.from('player_stats').select(STATS_COLUMNS).eq('user_id', user.id).maybeSingle();
@@ -139,15 +119,10 @@ export async function fetchMyRecord(): Promise<PlayerRecord> {
   return toRecord(data) ?? emptyRecord(user);
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Game history
-// ---------------------------------------------------------------------------------------------------------
-
 export type MatchMode = 'pass_and_play' | 'with_ai' | 'with_friends';
 /** 'played': a Pass & Play game; 'left': the player left before the end. */
 export type MatchOutcome = 'won' | 'lost' | 'played' | 'left';
 
-/** How the game screen describes the match it is playing, so the result can be saved. */
 export interface MatchInfo {
   mode: MatchMode;
   /** Short extra line, e.g. "2 AI · Medium" or "Room 7F3K92". */
@@ -205,14 +180,13 @@ function toResult(row: unknown): MatchResult | null {
 
 export type HistoryFilter = 'all' | MatchOutcome;
 
-/** One page of the signed-in player's games, newest first. */
 export interface HistoryPage {
   results: MatchResult[];
   /** How many games match the filter in all, for the page numbers. */
   total: number;
 }
 
-/** One page (counted from 0) of the signed-in player's games, newest first. */
+/** `page` counts from 0. */
 export async function fetchHistory(filter: HistoryFilter, page: number): Promise<HistoryPage> {
   const user = await requireUser();
   let query = supabase.from('game_results').select(RESULT_COLUMNS, { count: 'exact' }).eq('user_id', user.id);
@@ -224,11 +198,7 @@ export async function fetchHistory(filter: HistoryFilter, page: number): Promise
   return { results, total: count ?? results.length };
 }
 
-/**
- * Saves a game for the signed-in player and adds it to their totals: a finished game with its result, or with
- * `left` a game they quit before the end (no rewards, counted as left). Safe to call more than once for the
- * same game: the second save is refused by the database and the totals are left alone.
- */
+/** Safe to call twice for one game: the database rejects the duplicate and the totals stay unchanged. */
 async function saveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo, left = false): Promise<void> {
   const user = await requireUser();
   const standings = rankPlayers(game);
@@ -283,20 +253,13 @@ function isUnfinished(game: LudoGame | null, myColor: string | undefined): game 
   return game !== null && myColor !== undefined && game.phase !== 'finished' && game.lastRoll !== null;
 }
 
-/**
- * Saves a game the player is quitting before the end as "left" (e.g. a host closing their room mid-game).
- * Does nothing for a finished game, one nobody has rolled in yet, or Pass & Play.
- */
+/** Skips finished games, games nobody has rolled in yet, and Pass & Play. */
 export function saveLeftMatch(game: LudoGame | null, myColor: string | undefined, match: MatchInfo): void {
   if (match.mode === 'pass_and_play' || !isUnfinished(game, myColor)) return;
   saveMatchResult(game, myColor, match, true).catch(logSaveError);
 }
 
-/**
- * Saves the match once, as soon as it finishes. With `saveOnLeave` (games against the AI), closing the
- * screen mid-game, by the Leave button or the phone's back button, saves it as "left".
- * Failures are only logged: they must not spoil the victory screen.
- */
+/** With `saveOnLeave`, closing the screen mid-game saves it as "left"; failures are only logged. */
 export function useSaveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo | undefined, saveOnLeave = false): void {
   const savedKey = useRef<number | null>(null);
   useEffect(() => {
@@ -319,10 +282,6 @@ export function useSaveMatchResult(game: LudoGame, myColor: string | undefined, 
     };
   }, [saveOnLeave]);
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Friends
-// ---------------------------------------------------------------------------------------------------------
 
 export interface Friend {
   userId: string;
@@ -349,7 +308,6 @@ export async function rememberFriends(players: readonly RoomPlayer[]): Promise<v
   if (error) failWith(error);
 }
 
-/** The signed-in player's friends, most recently played with first. */
 export async function fetchFriends(): Promise<Friend[]> {
   const user = await requireUser();
   const { data, error } = await supabase
@@ -360,10 +318,6 @@ export async function fetchFriends(): Promise<Friend[]> {
   if (error) failWith(error);
   return (data ?? []).map(toFriend).filter((friend): friend is Friend => friend !== null);
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Leaderboard
-// ---------------------------------------------------------------------------------------------------------
 
 export type LeaderboardScope = 'global' | 'friends' | 'week';
 
@@ -422,7 +376,6 @@ async function fetchWeeklyBoard(): Promise<LeaderboardEntry[]> {
     .slice(0, LEADERBOARD_SIZE);
 }
 
-/** Top players by wins, best first. */
 export async function fetchLeaderboard(scope: LeaderboardScope): Promise<LeaderboardEntry[]> {
   if (scope === 'week') return fetchWeeklyBoard();
   let query = supabase.from('player_stats').select(STATS_COLUMNS);
@@ -441,10 +394,6 @@ export async function fetchLeaderboard(scope: LeaderboardScope): Promise<Leaderb
     .filter((record): record is PlayerRecord => record !== null)
     .map(({ userId, name, wins, coins }) => ({ userId, name, wins, coins }));
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Who is online (Realtime presence)
-// ---------------------------------------------------------------------------------------------------------
 
 export type PresenceStatus = 'online' | 'in_game';
 
@@ -465,7 +414,7 @@ function trackMe(): void {
   if (presenceChannel?.state === 'joined') void presenceChannel.track({ status: myPresence }).catch(() => undefined);
 }
 
-/** Shows the signed-in player as online to everyone (and lets this phone see who else is). Safe to call often. */
+/** Safe to call often: it does nothing if already online as this user. */
 export function goOnline(userId: string): void {
   if (presenceChannel && presenceUserId === userId) return;
   goOffline();
@@ -486,7 +435,6 @@ export function goOnline(userId: string): void {
   presenceChannel = channel;
 }
 
-/** Stops sharing presence, e.g. on log out. */
 export function goOffline(): void {
   if (presenceChannel) void supabase.removeChannel(presenceChannel);
   presenceChannel = null;
@@ -494,7 +442,6 @@ export function goOffline(): void {
   publishPresence(new Map());
 }
 
-/** Marks the player as busy in a match (or back in the lobby). */
 export function setPresenceStatus(status: PresenceStatus): void {
   myPresence = status;
   trackMe();
@@ -505,14 +452,10 @@ function subscribePresence(listener: () => void): () => void {
   return () => presenceListeners.delete(listener);
 }
 
-/** Live map of online players' ids to what they are doing; anyone missing is offline. */
+/** Anyone missing from the map is offline. */
 export function useOnlinePlayers(): ReadonlyMap<string, PresenceStatus> {
   return useSyncExternalStore(subscribePresence, () => onlinePlayers);
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Loading data into a screen
-// ---------------------------------------------------------------------------------------------------------
 
 export type Loadable<T> =
   | { status: 'loading' }

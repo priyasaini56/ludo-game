@@ -29,7 +29,6 @@ export interface FormMessageProps {
   className?: string;
 }
 
-/** Form-level feedback banner that pops in and fades out. */
 export function FormMessage({ message, tone = 'error', className }: FormMessageProps) {
   const { container, text, icon: Icon, color } = TONES[tone];
   const iconColor = useThemeColor(color);

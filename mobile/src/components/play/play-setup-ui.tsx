@@ -19,13 +19,11 @@ export interface PlaySetupLayoutProps {
   title: string;
   subtitle: string;
   children: ReactNode;
-  /** Main action(s) under the card, e.g. "Start Game". */
   footer?: ReactNode;
   /** Defaults to going back a screen (or home when there's nothing to go back to). */
   onBack?: () => void;
 }
 
-/** Shared frame for the play screens: back button, gold icon, serif title, a glass card and the main action. */
 export function PlaySetupLayout({ icon: Icon, title, subtitle, children, footer, onBack }: PlaySetupLayoutProps) {
   const gold = useThemeColor('--color-gold-light');
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')));
@@ -59,7 +57,6 @@ export function PlaySetupLayout({ icon: Icon, title, subtitle, children, footer,
   );
 }
 
-/** A labelled group of options inside the setup card. */
 export function SetupSection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View className="gap-2">
@@ -78,7 +75,6 @@ export interface ChoiceOption<T extends string | number> {
   icon?: LucideIcon;
 }
 
-/** A row of gold-framed buttons where exactly one is chosen. */
 export function SegmentedChoice<T extends string | number>({ options, value, onChange }: {
   options: readonly ChoiceOption<T>[];
   value: T;
@@ -118,7 +114,6 @@ export function SegmentedChoice<T extends string | number>({ options, value, onC
   );
 }
 
-/** The four pawn colours as tiles; selected ones get a gold frame and a tick. */
 export function ColorChoice({ colors, selected, onToggle, disabled = [] }: {
   colors: readonly PlayerColor[];
   selected: readonly PlayerColor[];
@@ -160,7 +155,6 @@ export function ColorChoice({ colors, selected, onToggle, disabled = [] }: {
   );
 }
 
-/** A large tappable option card with an icon, title, description and a gold chevron. */
 export function ModeCard({ icon: Icon, title, subtitle, onPress, highlighted = false }: {
   icon: LucideIcon;
   title: string;

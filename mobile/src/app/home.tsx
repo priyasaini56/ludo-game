@@ -7,6 +7,7 @@ import { HomeHero, heroWidthFor } from '@/components/home/home-arena';
 import {
   GameModeGrid,
   HomeTopBar,
+  RejoinBanner,
   RewardsRow,
   type PlayerStats,
   type Reward,
@@ -17,21 +18,33 @@ import { Screen } from '@/components/ui/screen';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { getCachedUser, restoreSession, type User } from '@/services/auth-service';
 import { fetchMyRecord, goOnline, type PlayerRecord } from '@/services/player-service';
+import { fetchMyRooms, type MyRoom, type Room } from '@/services/room-service';
 
 const NOTICE_MS = 2500;
 const MAX_HERO_WIDTH = 420;
 /** Below this the arena would be too small to read, so short phones scroll instead of shrinking it further. */
 const MIN_HERO_WIDTH = 280;
-/** Horizontal padding of the home content (`px-3`). */
+/** Must match the content's `px-3` class. */
 const CONTENT_PADDING = 12;
 /** Rough share of the window left for the arena once the bars, cards and rows take their space. */
 const HERO_SHARE_OF_SCREEN = 0.42;
 /** Top of the palace banners, as a fraction of screen height: they hang beside the logo. */
 const BANNER_TOP = 0.1;
 
-/** Wins and wallet for the top bar, from the player's saved totals (all zero until they load). */
+/** All zero until the player's saved totals load. */
 function toHomeStats(record: PlayerRecord | null): PlayerStats {
   return { wins: record?.wins ?? 0, coins: record?.coins ?? 0, gems: record?.gems ?? 0 };
+}
+
+/** Home offers a way back only into the room this player hosts (one at most); rooms they joined are in With Friends. */
+function pickHostedRoom(rooms: readonly MyRoom[]): MyRoom | null {
+  return rooms.find((mine) => mine.isHost) ?? null;
+}
+
+/** A lobby that hasn't started opens its waiting room; a running game opens the board. */
+function rejoinRoom(room: Room) {
+  if (room.status === 'waiting') router.push({ pathname: '/play/room/[roomId]', params: { roomId: room.id } });
+  else router.push({ pathname: '/game/[roomId]', params: { roomId: room.id } });
 }
 
 // Features that aren't built yet announce themselves instead of doing nothing.
@@ -45,12 +58,13 @@ const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard'>, string>
   achievements: 'Achievements',
 };
 
-/** Lobby shown after login or sign-up: player bar, the palace arena with Play Online (a match against the AI), game modes and rewards. */
+/** The arena's Play Online button starts a match against the AI. */
 export default function HomeScreen() {
   const [user, setUser] = useState<User | null>(getCachedUser);
   const [notice, setNotice] = useState<string | null>(null);
   const [heroSpace, setHeroSpace] = useState(0);
   const [record, setRecord] = useState<PlayerRecord | null>(null);
+  const [hostedRoom, setHostedRoom] = useState<MyRoom | null>(null);
   const stats = toHomeStats(record);
   const { width, height } = useWindowDimensions();
   const spinnerColor = useThemeColor('--color-gold');
@@ -73,7 +87,7 @@ export default function HomeScreen() {
     };
   }, [user]);
 
-  // Show this player as online to friends, and refresh wins and wallet whenever home comes back into view (e.g. after a game).
+  // Show this player as online, and refresh wins and wallet whenever home regains focus (e.g. after a game).
   useEffect(() => {
     if (user) goOnline(user.id);
   }, [user]);
@@ -84,6 +98,11 @@ export default function HomeScreen() {
       fetchMyRecord().then(
         (loaded) => active && setRecord(loaded),
         () => undefined, // Keep the last numbers shown; the Profile page reports load errors.
+      );
+      // The host of a room they stepped away from (but never closed) gets a Rejoin banner.
+      fetchMyRooms().then(
+        (rooms) => active && setHostedRoom(pickHostedRoom(rooms)),
+        () => undefined, // Without the list the banner just stays hidden; With Friends shows the error.
       );
       return () => {
         active = false;
@@ -132,6 +151,15 @@ export default function HomeScreen() {
         onOpenProfile={() => goToTab('profile', 'home')}
         onOpenSettings={() => router.push('/settings')}
       />
+
+      {hostedRoom && (
+        <RejoinBanner
+          roomName={hostedRoom.room.name}
+          code={hostedRoom.room.code}
+          playing={hostedRoom.room.status === 'playing'}
+          onRejoin={() => rejoinRoom(hostedRoom.room)}
+        />
+      )}
 
       {/* Whatever height is left after the fixed sections goes to the arena, so the screen never scrolls. */}
       <View className={fitsOnOneScreen ? 'flex-1 items-center justify-center' : 'items-center'} onLayout={handleHeroLayout}>

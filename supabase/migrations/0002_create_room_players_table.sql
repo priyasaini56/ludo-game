@@ -1,4 +1,3 @@
--- Who sits in which room, and with which colour.
 create table room_players (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references rooms (id) on delete cascade,
@@ -10,6 +9,6 @@ create table room_players (
   unique (room_id, color)
 );
 
--- Lets phones see players join and leave live; full identity so a leave event still says which room it was.
+-- Full identity so a leave event still says which room it was.
 alter table room_players replica identity full;
 alter publication supabase_realtime add table room_players;

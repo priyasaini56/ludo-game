@@ -1,7 +1,3 @@
-/**
- * Building blocks shared by the player screens (Game History, Friends, Profile, Settings, Leaderboard):
- * the page frame with its header, avatars, pill tabs, list rows, stat tiles and loading/empty states.
- */
 import { router } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, CircleAlert, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
@@ -20,22 +16,15 @@ import { enter, pressScale } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
 
-// ---------------------------------------------------------------------------------------------------------
-// Page frame
-// ---------------------------------------------------------------------------------------------------------
-
 export interface PlayerPageProps {
   title: string;
   children: ReactNode;
   /** The bottom-bar tab this page belongs to; omit on pages opened from elsewhere (Settings, Leaderboard). */
   tab?: NavTab;
-  /** Something small on the right of the header, e.g. a settings button. */
   headerRight?: ReactNode;
   /** Scrolls the whole page; leave off when the page has its own list. */
   scroll?: boolean;
-  /** Shows the Ludo Arena logo above the title. */
   logo?: boolean;
-  /** Small gold icon before the title. */
   titleIcon?: LucideIcon;
   subtitle?: string;
 }
@@ -45,7 +34,6 @@ function goBack() {
   else router.replace('/home');
 }
 
-/** Round glass back button with a gold arrow. */
 function BackButton() {
   const gold = useThemeColor('--color-gold-light');
   return (
@@ -59,7 +47,6 @@ function BackButton() {
   );
 }
 
-/** Palace backdrop, a back button with a centred title (optionally under the logo), and for tab pages the bottom bar. */
 export function PlayerPage({ title, children, tab, headerRight, scroll = true, logo = false, titleIcon: TitleIcon, subtitle }: PlayerPageProps) {
   const gold = useThemeColor('--color-gold-light');
   const titleRow = (
@@ -102,7 +89,6 @@ export function PlayerPage({ title, children, tab, headerRight, scroll = true, l
   );
 }
 
-/** A dark glass panel with a thin gold edge, the container for every list on these pages. */
 export function Panel({ children, className, index = 0 }: { children: ReactNode; className?: string; index?: number }) {
   return (
     <Animated.View entering={enter.fadeUp(index)} className={cn('overflow-hidden rounded-card border border-gold-line bg-glass', className)}>
@@ -110,10 +96,6 @@ export function Panel({ children, className, index = 0 }: { children: ReactNode;
     </Animated.View>
   );
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Avatars
-// ---------------------------------------------------------------------------------------------------------
 
 /** Each player keeps the same jewel colour everywhere, picked from their id. */
 function colorFor(id: string): PlayerColor {
@@ -140,7 +122,6 @@ export function initialsOf(name: string): string {
   return letters.toUpperCase();
 }
 
-/** Gold-rimmed round avatar with the player's initials; an optional dot shows they are online or in a game. */
 export function PlayerAvatar({ id, name, size = 48, status }: { id: string; name: string; size?: number; status?: PresenceStatus | null }) {
   const dotSize = Math.max(10, Math.round(size * 0.26));
   return (
@@ -160,22 +141,14 @@ export function PlayerAvatar({ id, name, size = 48, status }: { id: string; name
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Controls
-// ---------------------------------------------------------------------------------------------------------
-
 export interface PillOption<T extends string> {
   value: T;
   label: string;
   icon?: LucideIcon;
-  /** The icon's colour while the tab is not chosen (e.g. gold for Wins, red for Losses). */
   iconColor?: string;
 }
 
-/**
- * A row of rounded tabs; the chosen one is polished gold. By default they share one recessed track;
- * with `separated` each is its own outlined pill.
- */
+/** By default the tabs share one recessed track; with `separated` each is its own outlined pill. */
 export function PillTabs<T extends string>({ options, value, onChange, separated = false }: {
   options: readonly PillOption<T>[];
   value: T;
@@ -211,7 +184,6 @@ export function PillTabs<T extends string>({ options, value, onChange, separated
   );
 }
 
-/** Small gold-outlined square holding an icon, the leading mark of a list row. */
 function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   const gold = useThemeColor('--color-gold-light');
   return (
@@ -221,10 +193,7 @@ function RowIcon({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
-/**
- * A divider-separated row in a Panel: plain gold icon, label, an optional value, and a chevron when it
- * opens something. Pass `expanded` for a row that opens a section below it (the chevron then points down/up).
- */
+/** Pass `expanded` for a row that opens a section below it; the chevron then points down or up. */
 export function MenuRow({ icon, label, value, onPress, expanded, last = false }: {
   icon: LucideIcon;
   label: string;
@@ -271,7 +240,6 @@ export function MenuRow({ icon, label, value, onPress, expanded, last = false }:
   );
 }
 
-/** A Panel row with an on/off switch. */
 export function ToggleRow({ icon, label, value, onChange, last = false }: {
   icon: LucideIcon;
   label: string;
@@ -298,7 +266,6 @@ export function ToggleRow({ icon, label, value, onChange, last = false }: {
   );
 }
 
-/** Gold-framed tile with an icon, a big number and a label. */
 export function StatTile({ icon: Icon, value, label, index = 0 }: { icon: LucideIcon; value: string; label: string; index?: number }) {
   const gold = useThemeColor('--color-gold-light');
   return (
@@ -318,11 +285,6 @@ export function StatTile({ icon: Icon, value, label, index = 0 }: { icon: Lucide
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Loading, errors and empty lists
-// ---------------------------------------------------------------------------------------------------------
-
-/** A calm centred message with an icon and an optional action button. */
 export function EmptyState({ icon: Icon, title, message, action }: {
   icon: LucideIcon;
   title: string;
@@ -344,7 +306,6 @@ export function EmptyState({ icon: Icon, title, message, action }: {
   );
 }
 
-/** Shows a spinner while loading and the error with a retry button; renders `children` once the data is in. */
 export function LoadGate<T>({ state, children }: { state: Loadable<T> & { reload: () => void }; children: (data: T) => ReactNode }) {
   const gold = useThemeColor('--color-gold-light');
   if (state.status === 'loading') {
@@ -359,10 +320,6 @@ export function LoadGate<T>({ state, children }: { state: Loadable<T> & { reload
   }
   return <>{children(state.data)}</>;
 }
-
-// ---------------------------------------------------------------------------------------------------------
-// Dates
-// ---------------------------------------------------------------------------------------------------------
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

@@ -1,5 +1,4 @@
--- One row per player per finished game: the game history screen reads these.
--- Each phone saves only its own row; game_key (the game's start time) stops the same game being saved twice.
+-- game_key (the game's start time) stops the same game being saved twice.
 create table game_results (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,

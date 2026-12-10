@@ -18,7 +18,6 @@ function rejoin(room: Room) {
   else router.push({ pathname: '/game/[roomId]', params: { roomId: room.id } });
 }
 
-/** One room the player still has a seat in: name, code and status, with Rejoin (and Close for the host). */
 function MyRoomRow({ entry, index, onClosed }: { entry: MyRoom; index: number; onClosed: () => void }) {
   const [gold, muted, onGold] = useThemeColors(['--color-gold-light', '--color-text-muted', '--color-text-on-gold']);
   const { room, playerCount, isHost } = entry;
@@ -105,7 +104,6 @@ function YourRooms() {
   );
 }
 
-/** With Friends: start a new online room, join one with a code, or rejoin a room you're already in. */
 export default function WithFriendsScreen() {
   return (
     <PlaySetupLayout icon={Users} title="With Friends" subtitle="Play online with people you know" footer={<YourRooms />}>

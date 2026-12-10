@@ -8,7 +8,6 @@ function easeOutCubic(t: number): number {
   return 1 - (1 - t) ** 3;
 }
 
-/** Drives the splash loading bar from 0 to 1, then calls onComplete once. */
 export function useSplashProgress(onComplete: () => void): number {
   const [progress, setProgress] = useState(0);
   const onCompleteRef = useRef(onComplete);

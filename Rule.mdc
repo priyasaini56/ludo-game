@@ -475,6 +475,9 @@ Do not create tables blindly. Review the required relationships and data model f
 - Prefer self-documenting code.
 - Keep comments minimal.
 - Comments should explain why, not repeat what the code does.
+- Write a comment only when it is important; skip comments that restate the code or are obvious.
+- Every comment must be a single line of simple English.
+- Multi-line comments (including multi-line `/** ... */` blocks) are not allowed.
 - Remove outdated comments when modifying existing code.
 - Update the existing README when significant features or architecture changes.
 - Document setup instructions and required environment variables.

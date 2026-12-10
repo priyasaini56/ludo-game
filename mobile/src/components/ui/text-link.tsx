@@ -10,7 +10,6 @@ export interface TextLinkProps {
   className?: string;
 }
 
-/** Inline tappable text for secondary actions such as "Forgot password?". */
 export function TextLink({
   label,
   onPress,

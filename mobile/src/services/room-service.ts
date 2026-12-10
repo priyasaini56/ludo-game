@@ -1,8 +1,4 @@
-/**
- * Online rooms in Supabase: `rooms` holds the room and the live game state, `room_players` who has joined.
- * Every phone runs the same rules engine; the player whose turn it is writes the next state, and a
- * version number stops two phones from writing over each other. Other phones follow via Supabase Realtime.
- */
+// The player whose turn it is writes the next state; a version number stops phones overwriting each other.
 import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
@@ -90,7 +86,6 @@ const TABLE_MISSING_CODES = new Set(['PGRST205', '42P01']);
 const PERMISSION_DENIED = '42501';
 const CHECK_VIOLATION = '23514';
 
-/** Turns a Supabase error into a message that says what really went wrong. */
 function failWith(error: PostgrestError): never {
   if (__DEV__) console.warn('[rooms]', error.code, error.message, error.details, error.hint);
   if (TABLE_MISSING_CODES.has(error.code)) {
@@ -116,7 +111,7 @@ export async function fetchPlayers(roomId: string): Promise<RoomPlayer[]> {
   return players.sort((a, b) => PLAYER_COLORS.indexOf(a.color) - PLAYER_COLORS.indexOf(b.color));
 }
 
-/** Creates a room with a fresh code and seats the host in the first colour. A player can host one open room at a time. */
+/** A player can host only one open room at a time. */
 export async function createRoom(name: string, maxPlayers: number): Promise<Room> {
   const user = await requireUser();
   const hosted = await supabase.from('rooms').select('name, code').eq('host_id', user.id).in('status', ['waiting', 'playing']).limit(1).maybeSingle();
@@ -145,7 +140,7 @@ export async function createRoom(name: string, maxPlayers: number): Promise<Room
   return fail('Could not create a room right now. Please try again.');
 }
 
-/** Joins a waiting room by its code, taking the next free colour. Re-joining a room you're already in is fine. */
+/** Re-joining a room you already have a seat in is allowed, even after the game started. */
 export async function joinRoom(code: string): Promise<Room> {
   const user = await requireUser();
   const { data, error } = await supabase.from('rooms').select(ROOM_COLUMNS).eq('code', normalizeRoomCode(code)).maybeSingle();
@@ -167,11 +162,7 @@ export async function joinRoom(code: string): Promise<Room> {
   return room;
 }
 
-/**
- * Exits a room for good (just going back to another screen keeps your seat, so you can rejoin).
- * The host exiting closes the room for everyone. Anyone else gives up their seat, but only while the room is
- * still waiting: once a game has started their pawns are in it, so they can only step away and come back.
- */
+/** Host exiting closes the room; others can give up their seat only while the room is still waiting. */
 export async function exitRoom(room: Room): Promise<void> {
   const user = await requireUser();
   if (room.hostId !== user.id && room.status !== 'waiting') fail('The game has started, so only the host can close this room.');
@@ -188,10 +179,7 @@ export interface MyRoom {
   isHost: boolean;
 }
 
-/**
- * Rooms the signed-in player still has a seat in, waiting or being played, newest first. A room stays here
- * until its host closes it (or its game ends), so players can step away and rejoin.
- */
+/** Rooms stay listed until the host closes them or the game ends, so players can step away and rejoin. */
 export async function fetchMyRooms(): Promise<MyRoom[]> {
   const user = await requireUser();
   const seats = await supabase.from('room_players').select('room_id').eq('user_id', user.id);
@@ -216,7 +204,6 @@ export async function fetchMyRooms(): Promise<MyRoom[]> {
     .map((room) => ({ room, playerCount: counts.get(room.id) ?? 0, isHost: room.hostId === user.id }));
 }
 
-/** Host only: deals everyone into a new game. */
 export async function startRoomGame(room: Room): Promise<void> {
   const players = await fetchPlayers(room.id);
   if (players.length < 2) fail('You need at least 2 players to start.');
@@ -231,10 +218,7 @@ export async function startRoomGame(room: Room): Promise<void> {
   if (!data || data.length === 0) fail('The game has already started.');
 }
 
-/**
- * Saves the next game state if nobody else saved one first.
- * Returns the new version, or null when another phone got there first (reload the room and carry on).
- */
+/** Returns null when another phone saved first; the caller should reload the room. */
 export async function saveGameState(roomId: string, version: number, game: LudoGame): Promise<number | null> {
   const nextVersion = version + 1;
   const { data, error } = await supabase
@@ -259,7 +243,6 @@ function rowRoomId(payload: RealtimePostgresChangesPayload<Record<string, unknow
   return row.room_id;
 }
 
-/** Live updates for one room. Returns a function that stops listening. */
 export function subscribeToRoom(roomId: string, listener: RoomListener): () => void {
   const channel = supabase
     .channel(`room-${roomId}`)
@@ -293,10 +276,7 @@ export interface ReactionChannel {
   leave: () => void;
 }
 
-/**
- * Emoji reactions in a room, sent as live Realtime broadcast messages: nothing is stored in the database.
- * Our own reactions aren't echoed back (the sender shows them straight away).
- */
+/** Broadcast only, nothing is stored; our own reactions aren't echoed back. */
 export function joinReactions(roomId: string, onReaction: (reaction: Reaction) => void): ReactionChannel {
   const channel = supabase
     .channel(`reactions-${roomId}`, { config: { broadcast: { self: false } } })
@@ -315,11 +295,7 @@ export function joinReactions(roomId: string, onReaction: (reaction: Reaction) =
   };
 }
 
-/**
- * Tells everyone in the room that this player is on one of its screens (waiting room or board), and reports
- * who else is, through a Realtime presence channel; nothing is stored. Switching to another app counts as
- * away. Returns a function that leaves.
- */
+/** Realtime presence only, nothing is stored; switching to another app counts as away. */
 export function joinRoomPresence(roomId: string, userId: string, onChange: (present: ReadonlySet<string>) => void): () => void {
   const channel = supabase.channel(`room-presence-${roomId}`, { config: { presence: { key: userId } } });
   const track = () => {

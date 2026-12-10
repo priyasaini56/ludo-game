@@ -18,10 +18,7 @@ import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 /** Pause before the computer rolls, and before it moves, so players can follow what it does. */
 const BOT_ROLL_DELAY_MS = 750;
 const BOT_MOVE_DELAY_MS = 650;
-/**
- * How long the die tumbles before the roll counts: the dice sound settles at about 0.6 s, and the animation
- * starts 0.1 s after the sound (SOUND_LEAD_MS) so the bounces land on the knocks you hear.
- */
+/** Dice sound settles at ~0.6 s and the animation starts SOUND_LEAD_MS after it, so bounces match the knocks. */
 export const ROLL_ANIMATION_MS = 750;
 
 export interface LudoGameController {
@@ -34,7 +31,7 @@ export interface LudoGameController {
   move: (tokenIndex: number) => void;
 }
 
-/** What the setup screens hand to the game screen (as a JSON route param). */
+/** Passed from the setup screens to the game screen as a JSON route param. */
 export interface LocalMatchConfig {
   players: PlayerSetup[];
   difficulty: BotDifficulty;
@@ -46,7 +43,6 @@ export function encodeLocalMatch(config: LocalMatchConfig): string {
   return JSON.stringify(config);
 }
 
-/** Reads a match config from a route param; null if it is missing or malformed. */
 export function parseLocalMatch(raw: unknown): LocalMatchConfig | null {
   if (typeof raw !== 'string') return null;
   let value: unknown;
@@ -71,7 +67,6 @@ export function parseLocalMatch(raw: unknown): LocalMatchConfig | null {
   return { players: parsed, difficulty: difficulty as BotDifficulty };
 }
 
-/** Runs a game on this phone: Pass & Play (everyone human) or against computer opponents. */
 export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: BotDifficulty): LudoGameController & { restart: () => void } {
   const [game, setGame] = useState(() => createGame(setups));
   const [rolling, setRolling] = useState(false);
@@ -91,7 +86,6 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
     if (rollTimer.current) clearTimeout(rollTimer.current);
   }, []);
 
-  // The computer takes its turn on its own: roll, then pick a move.
   useEffect(() => {
     if (!isBotTurn || rolling) return;
     if (game.phase === 'roll') {

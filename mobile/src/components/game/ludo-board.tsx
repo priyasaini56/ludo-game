@@ -56,7 +56,6 @@ function starPoints(row: number, col: number): string {
   }).join(' ');
 }
 
-/** The printed board: yards, the cross-shaped track with home columns, safe stars and the centre triangles. */
 function BoardArt({ shades }: { shades: Shades }) {
   const [path, line, star, shine] = useThemeColors(['--color-board-path', '--color-board-line', '--color-text-muted', '--color-white']);
   const mid = VIEW / 2;
@@ -223,8 +222,7 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
         ]),
       ),
     );
-    // A knock and a light buzz as each hop lands. The sound is started early so it leaves the speaker on the
-    // landing; the buzz is instant, so it fires on the landing itself.
+    // The knock sound starts early so it is heard on the landing; the buzz is instant, so it fires on landing.
     const timers = stops.flatMap((_, step) => {
       const landing = (step + 1) * duration.tokenStep;
       return [setTimeout(() => playSound('move'), Math.max(0, landing - SOUND_LEAD_MS)), setTimeout(tapFeedback, landing)];
@@ -264,7 +262,6 @@ export interface LudoBoardProps {
   onMoveToken: (tokenIndex: number) => void;
 }
 
-/** The playing board in a polished gold frame, with every token placed and the movable ones highlighted. */
 export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardProps) {
   const shades = usePlayerShades();
   const inner = size - 8;

@@ -21,7 +21,7 @@ export interface DiceProps {
   className?: string;
 }
 
-/** Glossy 3D die face; purely visual, so the game screen drives its value and motion. */
+/** Purely visual: the game screen drives its value and motion. */
 export function Dice({ value, size = 64, className }: DiceProps) {
   const radius = size * 0.24;
   const depth = size * 0.08;

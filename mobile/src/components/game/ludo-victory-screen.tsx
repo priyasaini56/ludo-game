@@ -1,7 +1,3 @@
-/**
- * End-of-match screen in a gold-framed panel: confetti, a laurelled trophy on a glowing ray burst, the red
- * "You Win!" ribbon, the final table with scores, and the rewards earned. Every animation plays once.
- */
 import { Crown, House, RotateCcw } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
@@ -52,7 +48,6 @@ const CONFETTI_TOKENS: readonly ColorToken[] = [
   '--color-gold-pale',
 ];
 
-/** Counts from 0 up to `target` once, easing out, after `delayMs`. */
 function useCountUp(target: number, delayMs: number): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
@@ -113,7 +108,6 @@ function ConfettiPiece({ spec, color, fallHeight }: { spec: ConfettiSpec; color:
   return <Animated.View className="absolute top-0 left-0 rounded-[1px]" style={[{ width: spec.width, height: spec.height, backgroundColor: color }, style]} />;
 }
 
-/** One shower of confetti over the whole screen. */
 function Confetti() {
   const { width, height } = useWindowDimensions();
   const [pieces] = useState(() => makeConfetti(width));
@@ -127,7 +121,6 @@ function Confetti() {
   );
 }
 
-/** Soft rays behind the trophy; they turn a little once as the screen opens. */
 function RayBurst({ size }: { size: number }) {
   const [glow, gold] = useThemeColors(['--color-gold-glow', '--color-gold-light']);
   const turn = useSharedValue(0);
@@ -173,7 +166,6 @@ const SPARKLES = [
   { x: 0.7, y: 0.86, size: 6 },
 ] as const;
 
-/** Gold glints scattered around the trophy. */
 function Sparkles({ width, height }: { width: number; height: number }) {
   const pale = useThemeColor('--color-gold-pale');
   return (
@@ -197,7 +189,7 @@ function Sparkles({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** Gold cup with a star inside a full laurel wreath. Drawn in a 160×140 box. */
+/** Drawn in a 160×140 box. */
 function TrophyArt({ size }: { size: number }) {
   const [pale, light, gold, dark, deep, shine] = useThemeColors([
     '--color-gold-pale',
@@ -271,7 +263,6 @@ function TrophyArt({ size }: { size: number }) {
   );
 }
 
-/** Bright red ribbon with folded tails and a gold edge, carrying the headline. */
 function Ribbon({ title, width }: { title: string; width: number }) {
   const [light, base, darkRed, gold, pale] = useThemeColors([
     '--color-player-red',
@@ -371,7 +362,7 @@ function StandingRow({ standing, isYou, index }: { standing: PlayerStanding; isY
 
 export type RewardArtKind = 'coin' | 'coins' | 'gems' | 'score' | 'chest';
 
-/** Small illustrated reward icons: a single coin, a coin stack, a cut diamond, a gold star and a treasure chest. Drawn in 48×48. */
+/** Reward icons, drawn in a 48×48 box. */
 export function RewardArt({ kind, size = 44 }: { kind: RewardArtKind; size?: number }) {
   const [pale, light, gold, dark, deep, blueLight, blue, blueDark, wine] = useThemeColors([
     '--color-gold-pale',
@@ -478,7 +469,6 @@ function RewardTile({ kind, amount, label, index }: { kind: RewardArtKind; amoun
   );
 }
 
-/** Serif heading between two thin gold rules with diamonds at their inner ends. */
 function PanelTitle({ children }: { children: string }) {
   return (
     <View className="flex-row items-center gap-2">
@@ -521,7 +511,6 @@ export function LudoVictoryScreen({ game, myColor, clock, onExit, onRestart }: L
       entering={FadeIn.delay(SHOW_DELAY_MS).duration(duration.slow)}
       className="absolute inset-0 z-40 items-center bg-night-deep"
       style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 8 }}>
-      {/* The whole screen sits in one gold-framed panel, like a trophy case. */}
       <View className="flex-1 overflow-hidden rounded-card border-2 border-gold-line bg-gradient-night" style={{ width: frameWidth }}>
         <View pointerEvents="none" className="absolute inset-1 rounded-card-inner border border-gold-faint" />
         <ScrollView contentContainerClassName="items-center gap-2.5 pt-3 pb-4" showsVerticalScrollIndicator={false}>

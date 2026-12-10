@@ -1,11 +1,4 @@
-/**
- * App audio: button taps, plus short game effects for rolls, steps, tokens leaving the yard, captures,
- * tokens reaching home and the win.
- * There is deliberately no background music. The sound files live in assets/sounds; the dice is a real
- * recording trimmed to start on the throw, and the step is one knock cut from it.
- * Players are created up front and take turns, so a sound starts the moment it's asked for.
- * A mute switch is saved on the device. Audio problems never stop the game: every call fails silently.
- */
+// No background music on purpose; every audio call fails silently so sound problems never stop the game.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -35,12 +28,9 @@ const EFFECT_SOURCES: Record<SoundEffect, number> = {
   victory,
 };
 const EFFECT_VOLUME: Record<SoundEffect, number> = { tap: 0.5, roll: 0.8, six: 0.8, move: 0.8, out: 1, capture: 0.8, home: 0.8, victory: 0.8 };
-/** Players per sound, used in turn, so a quick repeat (token steps, fast taps) never waits on one still finishing. */
+/** Players per sound, used in turn, so quick repeats (token steps, fast taps) never wait on one still playing. */
 const PLAYERS_PER_EFFECT: Record<SoundEffect, number> = { tap: 2, roll: 1, six: 1, move: 3, out: 1, capture: 1, home: 1, victory: 1 };
-/**
- * Phones take a moment to get a sound out of the speaker (around 100 ms on Android). Sounds tied to a
- * visual beat start this much earlier than it, or the visual waits this long after the sound.
- */
+/** Phones lag ~100 ms before a sound is heard, so sounds tied to a visual beat start this much earlier. */
 export const SOUND_LEAD_MS = 100;
 /** Extra wait after a sound's length before rewinding it, so it is never cut short. */
 const REWIND_MARGIN_MS = 120;
@@ -79,8 +69,7 @@ function safely(action: () => void): void {
 function createEffectPlayer(effect: SoundEffect): AudioPlayer {
   const player = createAudioPlayer(EFFECT_SOURCES[effect]);
   player.volume = EFFECT_VOLUME[effect];
-  // Android reports a sound's end late, and reacting to that report replayed sounds forever or cut off the
-  // next one, so players are rewound on our own timer instead (see playSound).
+  // Android reports a sound's end late and reacting to it caused replays, so we rewind on our own timer.
   player.loop = false;
   return player;
 }
@@ -153,7 +142,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Whether sound is switched off; re-renders when it changes. */
 export function useSoundMuted(): boolean {
   return useSyncExternalStore(subscribe, () => muted);
 }
@@ -162,10 +150,7 @@ function tokensChanged(before: LudoGame, after: LudoGame): boolean {
   return after.players.some((player, p) => player.tokens.some((position, t) => before.players[p]?.tokens[t] !== position));
 }
 
-/**
- * Plays the right effect (plus a vibration) for each action in a match. Steps and leaving the yard are
- * played by the board's tokens as they move; captures, tokens home and the win wait until the walking token has landed.
- */
+/** Steps and leaving the yard are played by the board's tokens; captures, home and the win wait for the landing. */
 export function useGameSounds(game: LudoGame, rolling: boolean): void {
   const previous = useRef(game);
   const ownRollAt = useRef(0);

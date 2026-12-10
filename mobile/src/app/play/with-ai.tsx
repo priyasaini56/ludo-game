@@ -30,7 +30,6 @@ function botColors(mine: PlayerColor, count: number): PlayerColor[] {
   return around.slice(0, count);
 }
 
-/** With AI setup: number of computer opponents, how strong they are, and your colour. */
 export default function WithAiScreen() {
   const [aiCount, setAiCount] = useState<AiCount>(1);
   const [difficulty, setDifficulty] = useState<BotDifficulty>('medium');

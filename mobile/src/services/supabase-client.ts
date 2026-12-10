@@ -12,7 +12,6 @@ if (!supabaseUrl || !supabaseKey) {
   );
 }
 
-/** The app's single Supabase client. The login session is saved on the device and refreshed automatically. */
 export const supabase = createClient(supabaseUrl, supabaseKey, {
   auth: {
     storage: AsyncStorage,

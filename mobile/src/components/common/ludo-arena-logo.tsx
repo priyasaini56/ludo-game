@@ -8,7 +8,6 @@ import { enter } from '@/theme/motion';
 const VIEW_WIDTH = 300;
 const VIEW_HEIGHT = 196;
 
-/** Logo height as a fraction of its width. */
 export const LOGO_ASPECT = VIEW_HEIGHT / VIEW_WIDTH;
 
 const WORD_Y = 120;
@@ -32,7 +31,6 @@ export interface LudoArenaLogoProps {
   width?: number;
 }
 
-/** Ludo Arena wordmark: jewelled crown, polished-gold serif "LUDO", burgundy "ARENA" ribbon and gold laurels. Pops in once. */
 export function LudoArenaLogo({ width = 260 }: LudoArenaLogoProps) {
   const [outline, goldPale, goldLight, gold, goldDark, goldDeep, burgundyLight, burgundy, burgundyDark, ruby, sapphire] = useThemeColors([
     '--color-night-deep',
@@ -66,7 +64,6 @@ export function LudoArenaLogo({ width = 260 }: LudoArenaLogoProps) {
           </LinearGradient>
         </Defs>
 
-        {/* Crown */}
         <G>
           <Polygon
             points="120,48 112,14 132,32 150,4 168,32 188,14 180,48"
@@ -84,7 +81,6 @@ export function LudoArenaLogo({ width = 260 }: LudoArenaLogoProps) {
           <Circle cx={188} cy={13} r={3} fill={goldPale} />
         </G>
 
-        {/* Laurels */}
         {[1, -1].map((side) => (
           <G key={side} transform={side === 1 ? undefined : `translate(${VIEW_WIDTH} 0) scale(-1 1)`}>
             <Path d={LAUREL_STEM} stroke={goldDark} strokeWidth={2.2} fill="none" strokeLinecap="round" />
@@ -115,7 +111,6 @@ export function LudoArenaLogo({ width = 260 }: LudoArenaLogoProps) {
           LUDO
         </SvgText>
 
-        {/* ARENA ribbon */}
         <Path d={RIBBON_FOLD_LEFT} fill={burgundyDark} stroke={goldDark} strokeWidth={1.5} strokeLinejoin="round" />
         <Path d={RIBBON_FOLD_RIGHT} fill={burgundyDark} stroke={goldDark} strokeWidth={1.5} strokeLinejoin="round" />
         <Path d={RIBBON} fill="url(#logo-ribbon)" stroke={gold} strokeWidth={2} strokeLinejoin="round" />

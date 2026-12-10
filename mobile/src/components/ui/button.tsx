@@ -26,7 +26,6 @@ export interface ButtonProps {
   onPress: () => void;
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Leading visual, e.g. an icon before the label. */
   icon?: ReactNode;
   trailingIcon?: LucideIcon;
   /** Shows only the icon; the label is still announced to screen readers. */
@@ -103,7 +102,6 @@ function Shine({ width }: { width: SharedValue<number> }) {
   );
 }
 
-/** Polished gold (or gold-outlined) button: gradient face over a thin darker edge that sinks when pressed. */
 export function Button({
   label,
   onPress,
@@ -173,7 +171,7 @@ export function Button({
                 {label}
               </AppText>
             )}
-            {/* Pinned to the right edge so the label stays centred, as on the reference design. */}
+            {/* Pinned to the right edge so the label stays centred. */}
             {TrailingIcon && (
               <View className="absolute right-5">
                 <TrailingIcon size={sizing.icon} color={iconColor} strokeWidth={2.75} />

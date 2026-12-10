@@ -1,9 +1,4 @@
-/**
- * Computer opponent, written as plain rules (no AI service): it scores every legal move and picks one.
- *   easy    picks any legal move at random
- *   medium  captures, reaches home or leaves the yard when it can, otherwise advances the leading token
- *   hard    also weighs danger: avoids landing where an opponent can hit it and rescues threatened tokens
- */
+// Rule-based bot: easy moves at random, medium favours captures/home/leaving yard, hard also avoids danger.
 import {
   HOME,
   LAST_TRACK_POSITION,
@@ -18,7 +13,6 @@ import {
   type LudoGame,
 } from '@/game/ludo-rules';
 
-/** Shared-track cells occupied by each opponent token. */
 function opponentCells(game: LudoGame): number[] {
   const me = currentPlayer(game).color;
   return game.players
@@ -27,7 +21,6 @@ function opponentCells(game: LudoGame): number[] {
     .filter((cell): cell is number => cell !== null);
 }
 
-/** Can an opponent token reach `cell` with a single roll of 1–6? */
 function isThreatened(cell: number, opponents: readonly number[]): boolean {
   if (isSafeCell(cell)) return false;
   return opponents.some((from) => {
@@ -59,7 +52,6 @@ function scoreMove(game: LudoGame, tokenIndex: number, difficulty: BotDifficulty
   return score;
 }
 
-/** The token index the computer moves with the current roll, or null when it has no legal move. */
 export function chooseBotMove(game: LudoGame, difficulty: BotDifficulty, random = Math.random): number | null {
   const moves = legalMoves(game);
   if (moves.length === 0) return null;

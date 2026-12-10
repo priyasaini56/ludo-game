@@ -3,7 +3,6 @@ import { Bot, Dices, Smartphone, Users } from 'lucide-react-native';
 
 import { ModeCard, PlaySetupLayout } from '@/components/play/play-setup-ui';
 
-/** Game Modes: pick how you want to play. */
 export default function GameModesScreen() {
   return (
     <PlaySetupLayout icon={Dices} title="Game Modes" subtitle="Choose how you want to play">

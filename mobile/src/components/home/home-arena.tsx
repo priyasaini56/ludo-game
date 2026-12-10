@@ -10,7 +10,6 @@ import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { enter } from '@/theme/motion';
 
-/** Logo width as a fraction of the stage width. */
 const LOGO_SHARE = 0.52;
 /** How far the board tucks up under the logo, as a fraction of the stage width. */
 const LOGO_OVERLAP = 0.03;
@@ -21,7 +20,6 @@ const PLAY_PANEL_OVERLAP = 28;
 const HERO_HEIGHT_PER_WIDTH = LOGO_SHARE * LOGO_ASPECT + BOARD_STAGE_ASPECT - LOGO_OVERLAP;
 const HERO_FIXED_HEIGHT = PLAY_PANEL_HEIGHT - PLAY_PANEL_OVERLAP;
 
-/** Total hero height for a given stage width. */
 function heroHeightFor(stageWidth: number): number {
   return stageWidth * HERO_HEIGHT_PER_WIDTH + HERO_FIXED_HEIGHT;
 }
@@ -39,7 +37,6 @@ const LAUREL_LEAVES = [
   { cx: 15, cy: 12, rotate: -55 },
 ] as const;
 
-/** Small gold laurel branch that flanks the Play Online panel; `flip` mirrors it for the right side. */
 function Laurel({ flip = false }: { flip?: boolean }) {
   const [goldPale, gold, goldDark, goldDeep] = useThemeColors([
     '--color-gold-pale',
@@ -77,7 +74,6 @@ function Laurel({ flip = false }: { flip?: boolean }) {
   );
 }
 
-/** Burgundy panel in a polished gold frame: the main way into a match, against the AI. */
 function PlayOnlinePanel({ onPress }: { onPress: () => void }) {
   const [gold, arrow] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
 
@@ -115,12 +111,11 @@ function PlayOnlinePanel({ onPress }: { onPress: () => void }) {
 }
 
 export interface HomeHeroProps {
-  /** Stage width; see heroWidthFor. The Play Online panel always spans the full row. */
+  /** Stage width (see heroWidthFor); the Play Online panel always spans the full row. */
   width: number;
   onPlayOnline: () => void;
 }
 
-/** Logo over the glowing board on its pedestal, with the Play Online panel across the pedestal's front. */
 export function HomeHero({ width, onPlayOnline }: HomeHeroProps) {
   const logoWidth = width * LOGO_SHARE;
   const stageTop = logoWidth * LOGO_ASPECT - width * LOGO_OVERLAP;

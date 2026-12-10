@@ -1,4 +1,3 @@
--- Running totals per player: the profile, the home bar (wins, coins, gems) and the leaderboard read these.
 create table player_stats (
   user_id uuid primary key references auth.users (id) on delete cascade,
   name text not null,
@@ -13,5 +12,4 @@ create table player_stats (
   updated_at timestamptz not null default now()
 );
 
--- The leaderboard ranks by wins, then coins.
 create index player_stats_wins on player_stats (wins desc, coins desc);

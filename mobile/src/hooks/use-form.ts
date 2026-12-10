@@ -6,7 +6,6 @@ export type FormErrors<T> = Partial<Record<keyof T, string>>;
 
 const FALLBACK_ERROR = 'Something went wrong. Please try again.';
 
-/** Form state, validation and submit lifecycle shared by every form screen. */
 export function useForm<T extends object>(
   initialValues: T,
   validate: (values: T) => FormErrors<T>,

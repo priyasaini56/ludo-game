@@ -10,7 +10,6 @@ export interface ProgressBarProps {
   accessibilityLabel?: string;
 }
 
-/** Glossy gold progress bar in a recessed track. */
 export function ProgressBar({ progress, accessibilityLabel }: ProgressBarProps) {
   const clamped = Math.min(1, Math.max(0, progress));
   const fill = useSharedValue(clamped);

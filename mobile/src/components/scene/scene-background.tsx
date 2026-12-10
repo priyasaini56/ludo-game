@@ -8,7 +8,6 @@ const VIEW_HEIGHT = 860;
 
 /** Where the hall's floor starts, in view-box units. */
 const FLOOR_Y = 640;
-/** Vanishing point of the floor tiles. */
 const VANISH = { x: 200, y: 520 } as const;
 const FLOOR_RAYS = [-260, -150, -60, 20, 100, 180, 260, 340, 460, 660] as const;
 
@@ -38,7 +37,6 @@ interface Palette {
   burgundyDark: string;
 }
 
-/** Fluted stone column with a gold-trimmed capital and base. */
 function Pillar({ x, width, top, bottom, colors }: { x: number; width: number; top: number; bottom: number; colors: Palette }) {
   const flutes = [0.25, 0.5, 0.75];
   return (
@@ -56,7 +54,6 @@ function Pillar({ x, width, top, bottom, colors }: { x: number; width: number; t
   );
 }
 
-/** Long burgundy banner with gold trim, fringe and crown emblem, hanging from a gold rod at `top`. */
 function CrownBanner({ cx, top, colors }: { cx: number; top: number; colors: Palette }) {
   const w = 56;
   const h = 168;
@@ -93,7 +90,6 @@ export interface SceneBackgroundProps {
   bannerTop?: number;
 }
 
-/** Royal palace hall at night: glowing central archway, fluted pillars, burgundy crown banners, gold dust and a polished floor. */
 export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
   const [
     glow, light, mid, night, deep,
@@ -160,11 +156,9 @@ export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
 
         <Rect width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#palace-sky)" />
 
-        {/* Side archways, deeper in the hall. */}
         <Path d="M-60 640 V300 C-60 220 -20 180 30 180 C60 180 84 210 84 250 V640 Z" fill={pillarDark} opacity={0.75} />
         <Path d="M460 640 V300 C460 220 420 180 370 180 C340 180 316 210 316 250 V640 Z" fill={pillarDark} opacity={0.75} />
 
-        {/* Central archway, lit from within. */}
         <Path d={`${archPath} Z`} fill={pillarDark} />
         <Path d={`${archPath} Z`} fill="url(#palace-arch-glow)" />
         {[-150, -90, -35, 35, 90, 150].map((dx) => (
@@ -180,7 +174,6 @@ export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
         <Pillar x={-6} width={40} top={140} bottom={700} colors={colors} />
         <Pillar x={366} width={40} top={140} bottom={700} colors={colors} />
 
-        {/* Polished floor with tiles running to the archway. */}
         <Rect x={0} y={FLOOR_Y} width={VIEW_WIDTH} height={VIEW_HEIGHT - FLOOR_Y} fill="url(#palace-floor)" />
         {FLOOR_RAYS.map((x) => (
           <Line key={x} x1={VANISH.x} y1={VANISH.y} x2={x} y2={VIEW_HEIGHT} stroke={goldDark} strokeWidth={0.8} opacity={0.18} />

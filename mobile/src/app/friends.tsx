@@ -107,7 +107,7 @@ function FriendList({ friends }: { friends: Friend[] }) {
   );
 }
 
-/** People the player has met in online rooms, with who is online right now and a quick way to invite them. */
+/** Friends are the people the player has met in online rooms. */
 export default function FriendsScreen() {
   const friends = useLoadable(fetchFriends);
   return (

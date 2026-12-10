@@ -1,6 +1,5 @@
 import { Easing, FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 
-/** Motion tokens: every animation in the app pulls timing from here. */
 export const duration = {
   instant: 90,
   fast: 180,
@@ -36,7 +35,6 @@ export const pressScale = {
 
 const STAGGER_MS = 80;
 
-/** Entrance presets for Reanimated `entering`, staggered by index. */
 export const enter = {
   fadeUp: (index = 0) =>
     FadeInDown.delay(index * STAGGER_MS)

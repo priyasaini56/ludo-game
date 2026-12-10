@@ -23,7 +23,6 @@ import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-them
 import { enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
-/** Player record and wallet shown on the home screen. */
 export interface PlayerStats {
   wins: number;
   coins: number;
@@ -38,7 +37,6 @@ function NotificationDot({ className }: { className?: string }) {
   return <View className={cn('absolute h-2.5 w-2.5 rounded-full border border-night-deep bg-live', className)} />;
 }
 
-/** Small round gold button with a chevron, used on every tappable home card. */
 function GoldChevron({ size = 22 }: { size?: number }) {
   const arrow = useThemeColor('--color-text-on-gold');
   return (
@@ -48,7 +46,6 @@ function GoldChevron({ size = 22 }: { size?: number }) {
   );
 }
 
-/** Pill showing how many games the player has won, with a crown. */
 function WinsPill({ wins }: { wins: number }) {
   const gold = useThemeColor('--color-gold-light');
   return (
@@ -115,12 +112,10 @@ export interface HomeTopBarProps {
   name: string;
   stats: PlayerStats;
   onAction: (action: TopBarAction) => void;
-  /** The avatar opens the profile. */
   onOpenProfile: () => void;
   onOpenSettings: () => void;
 }
 
-/** Avatar, name and wins on the left; gifts, notifications, settings and the wallet on the right. */
 export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSettings }: HomeTopBarProps) {
   const [gold, text] = useThemeColors(['--color-gold-light', '--color-text']);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
@@ -193,7 +188,6 @@ const GAME_MODES: readonly {
   },
 ];
 
-/** A mode tile: gold-ringed icon medallion, two-line title with a short tagline, and a gold arrow. */
 function GameModeCard({ title, tagline, icon: Icon, face, line, accent, onPress }: (typeof GAME_MODES)[number] & { onPress: () => void }) {
   const iconColor = useThemeColor(accent);
   return (
@@ -228,7 +222,53 @@ function GameModeCard({ title, tagline, icon: Icon, face, line, accent, onPress 
   );
 }
 
-/** The other ways to start a game besides online matchmaking: a room with friends, or Pass & Play on one phone. */
+export interface RejoinBannerProps {
+  roomName: string;
+  code: string;
+  /** The game has started (otherwise the room is still in its lobby). */
+  playing: boolean;
+  onRejoin: () => void;
+}
+
+/** Reminds a host of the room they stepped away from but never closed, with a one-tap way back in. */
+export function RejoinBanner({ roomName, code, playing, onRejoin }: RejoinBannerProps) {
+  const [gold, onGold] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
+  const heading = playing ? 'Your game is still on' : 'Your room is waiting';
+
+  return (
+    <Animated.View entering={enter.fadeUp(1)}>
+      <BouncyPressable
+        onPress={onRejoin}
+        accessibilityRole="button"
+        accessibilityLabel={`${heading}: ${roomName}, code ${code}. Rejoin`}
+        className="h-14 flex-row items-center gap-2.5 overflow-hidden rounded-input border border-gold-line bg-gradient-glass pr-1.5 pl-2 shadow-soft">
+        <View pointerEvents="none" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-gold" />
+        <View className="h-9 w-9 rounded-full bg-gradient-gold-rim p-0.5">
+          <View className="flex-1 items-center justify-center rounded-full border border-gold-deep bg-navy-deep">
+            <Crown size={16} color={gold} fill={gold} />
+          </View>
+        </View>
+
+        <View className="min-w-0 flex-1">
+          <AppText variant="label" numberOfLines={1}>
+            {heading}
+          </AppText>
+          <AppText variant="micro" tone="soft" numberOfLines={1}>
+            {roomName} · Code {code}
+          </AppText>
+        </View>
+
+        <View className="h-8 flex-row items-center gap-0.5 rounded-full border border-gold-pale bg-gradient-gold pr-1.5 pl-3">
+          <AppText variant="caption" tone="onGold">
+            Rejoin
+          </AppText>
+          <ChevronRight size={15} color={onGold} strokeWidth={3} />
+        </View>
+      </BouncyPressable>
+    </Animated.View>
+  );
+}
+
 export function GameModeGrid({ onSelect }: { onSelect: (mode: GameMode) => void }) {
   return (
     <Animated.View entering={enter.fadeUp(3)} className="flex-row gap-2">
@@ -273,7 +313,6 @@ function RewardTile({ label, icon: Icon, color, dot, onPress }: (typeof REWARDS)
   );
 }
 
-/** Daily rewards, leaderboard, shop and achievements in one row. */
 export function RewardsRow({ onSelect }: { onSelect: (reward: Reward) => void }) {
   return (
     <Animated.View entering={enter.fadeUp(5)} className="flex-row gap-1.5">

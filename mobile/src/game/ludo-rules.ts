@@ -1,13 +1,4 @@
-/**
- * Ludo rules engine: pure functions over a plain, JSON-safe game state, so the same code drives
- * local games, the AI and online rooms (where the state is stored in Supabase).
- *
- * Token positions are counted from the owner's start cell:
- *   -1        still in the yard
- *   0 … 50    on the shared track (51 cells)
- *   51 … 55   in the owner's home column
- *   56        home (finished)
- */
+// Positions count from the owner's start: -1 yard, 0-50 shared track, 51-55 home column, 56 home.
 import { PLAYER_COLORS, type DiceValue, type PlayerColor } from '@/types/game';
 
 export const YARD = -1;
@@ -38,7 +29,6 @@ export interface LudoPlayer {
   captures?: number;
 }
 
-/** The latest thing worth telling the players about. */
 export type GameEvent =
   | { type: 'capture'; by: PlayerColor; victim: PlayerColor }
   | { type: 'home'; color: PlayerColor }
@@ -48,7 +38,6 @@ export type GameEvent =
 export interface LudoGame {
   /** In turn order (clockwise). */
   players: LudoPlayer[];
-  /** Index into `players` of whoever acts next. */
   turn: number;
   phase: 'roll' | 'move' | 'finished';
   /** The roll waiting to be used, during the 'move' phase. */
@@ -106,10 +95,7 @@ export function createGame(setups: readonly PlayerSetup[], now = Date.now()): Lu
   };
 }
 
-/**
- * How many steps' worth of time the latest move takes on the board: 0 if the latest action wasn't a move,
- * the cells walked otherwise, and 2 for leaving the yard (one big hop that lasts two steps).
- */
+/** Animation steps for the latest move: 0 if it wasn't a move, 2 for leaving the yard, else cells walked. */
 export function stepsJustWalked(game: LudoGame): number {
   const move = game.lastMove;
   if (!move || move.action !== game.actionCount) return 0;
@@ -135,7 +121,6 @@ function canMove(position: number, dice: DiceValue): boolean {
   return position + dice <= HOME;
 }
 
-/** Indexes of the current player's tokens that can move with the current roll. */
 export function legalMoves(game: LudoGame): number[] {
   if (game.phase !== 'move' || game.dice === null) return [];
   const dice = game.dice;
@@ -162,7 +147,6 @@ export function rollDice(game: LudoGame, value: DiceValue): LudoGame {
   return withRoll;
 }
 
-/** Where a token would land, without changing anything. */
 export function targetPosition(position: number, dice: DiceValue): number {
   return position === YARD ? 0 : position + dice;
 }
@@ -209,7 +193,6 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
     : { ...moved, phase: 'roll', turn: nextTurn(game), sixesInRow: 0 };
 }
 
-/** Tokens a player has brought home. */
 export function homeCount(player: LudoPlayer): number {
   return player.tokens.filter((position) => position === HOME).length;
 }
@@ -242,7 +225,6 @@ export function playerScore(player: LudoPlayer, winner: PlayerColor | null): num
 export interface PlayerStanding {
   player: LudoPlayer;
   score: number;
-  /** 1 for first place. */
   rank: number;
 }
 

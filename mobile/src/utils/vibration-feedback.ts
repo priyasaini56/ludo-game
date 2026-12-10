@@ -30,7 +30,6 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Whether vibration is on; re-renders when it changes. */
 export function useVibrationEnabled(): boolean {
   return useSyncExternalStore(subscribe, () => enabled);
 }

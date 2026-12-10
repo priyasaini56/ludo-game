@@ -3,7 +3,7 @@ import { isAuthApiError, isAuthRetryableFetchError, type AuthError, type User as
 import { supabase } from '@/services/supabase-client';
 import { normalizeEmail, type LoginValues, type SignupValues } from '@/utils/validation';
 
-/** The signed-in player. The name is saved in Supabase Auth's user metadata at sign-up. */
+/** The name is saved in Supabase Auth's user metadata at sign-up. */
 export interface User {
   id: string;
   name: string;
@@ -29,7 +29,6 @@ const NETWORK_ERROR = "Can't reach the game server. Check your connection and tr
 const FALLBACK_ERROR = 'Something went wrong. Please try again.';
 const CONFIRM_EMAIL_NOTICE = 'Account created! Confirm your email using the link we sent you, then log in.';
 
-/** Turns a Supabase error into an Error whose message the forms show as-is. */
 function toFriendlyError(error: AuthError): Error {
   if (isAuthRetryableFetchError(error)) return new Error(NETWORK_ERROR);
   if (isAuthApiError(error) && error.code && ERROR_MESSAGES[error.code]) return new Error(ERROR_MESSAGES[error.code]);
@@ -68,12 +67,10 @@ export async function logIn({ email, password }: LoginValues): Promise<User> {
   return startSession(data.user);
 }
 
-/** The signed-in user, if login, sign-up or `restoreSession` already ran in this app session. */
 export function getCachedUser(): User | null {
   return currentUser;
 }
 
-/** Loads the login saved on this device (Supabase refreshes it if needed). Returns null when there is none. */
 export async function restoreSession(): Promise<User | null> {
   if (currentUser) return currentUser;
   const { data } = await supabase.auth.getSession();

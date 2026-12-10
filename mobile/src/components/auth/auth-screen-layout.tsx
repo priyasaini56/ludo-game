@@ -27,7 +27,6 @@ const FEATURES: readonly { label: string; icon: LucideIcon }[] = [
   { label: 'Play with\nFriends', icon: Users },
 ];
 
-/** Thin gold rule with a crown in the middle. */
 function CrownDivider() {
   const gold = useThemeColor('--color-gold-light');
   return (
@@ -39,7 +38,6 @@ function CrownDivider() {
   );
 }
 
-/** Distant castle silhouette with lit windows, glowing on the horizon behind the feature row. */
 function CastleHorizon() {
   const [pillar, pillarDark, gold, goldLight] = useThemeColors([
     '--color-pillar',
@@ -94,7 +92,6 @@ export interface AuthScreenLayoutProps {
   dense?: boolean;
 }
 
-/** Palace auth layout: logo, glowing board (when it fits), serif title and a gold-framed glass card, with a castle and feature row at the foot. */
 export function AuthScreenLayout({ title, subtitle, children, dense = false }: AuthScreenLayoutProps) {
   const compact = useIsSmallScreen();
   const { width } = useWindowDimensions();
@@ -124,7 +121,7 @@ export function AuthScreenLayout({ title, subtitle, children, dense = false }: A
         <LudoArenaLogo width={compact || dense ? 160 : 210} />
       </View>
 
-      {/* Free space between the logo and the title, filled by the board; it keeps a minimum size so the dice and pawns always show. */}
+      {/* Fills the space between logo and title, with a minimum size so the dice and pawns always show. */}
       <View
         className="flex-1 items-center justify-end"
         style={{ minHeight: MIN_HERO_WIDTH * HERO_ASPECT }}
@@ -158,7 +155,6 @@ export function AuthScreenLayout({ title, subtitle, children, dense = false }: A
   );
 }
 
-/** "or" between the main action and the alternative one. */
 export function OrDivider() {
   return (
     <View className="flex-row items-center gap-3">

@@ -48,14 +48,9 @@ const OUTCOME_BADGE: Record<MatchOutcome, { label: string; className: string; ic
   left: { label: 'Left', className: 'border-bronze-light bg-bronze-dark', icon: LogOut },
 };
 
-// ---------------------------------------------------------------------------------------------------------
-// Summary card
-// ---------------------------------------------------------------------------------------------------------
-
 const RING_SIZE = 62;
 const RING_STROKE = 6;
 
-/** Green ring filled to the win rate, with the percentage in the middle. */
 function WinRateRing({ rate }: { rate: number }) {
   const [track, fill] = useThemeColors(['--color-track', '--color-success']);
   const radius = (RING_SIZE - RING_STROKE) / 2;
@@ -123,11 +118,6 @@ function SummaryCard({ record }: { record: PlayerRecord }) {
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Match cards
-// ---------------------------------------------------------------------------------------------------------
-
-/** A tiny Ludo board (four coloured yards around the cross) with the mode's pawns standing on it. */
 function MiniBoard({ mode, won }: { mode: MatchMode; won: boolean }) {
   const shades = usePlayerShades();
   const [path, gold] = useThemeColors(['--color-board-path', '--color-gold-light']);
@@ -234,11 +224,7 @@ function MatchCard({ result, index }: { result: MatchResult; index: number }) {
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Page numbers
-// ---------------------------------------------------------------------------------------------------------
-
-/** 1-based page numbers to show, with null for a "…" gap: always the first, last and the pages beside the current one. */
+/** 1-based pages to show, with null for a "…" gap: always first, last and the current page's neighbours. */
 function pageItems(current: number, count: number): (number | null)[] {
   const wanted = new Set([1, count, current - 1, current, current + 1].filter((page) => page >= 1 && page <= count));
   const sorted = [...wanted].sort((a, b) => a - b);
@@ -298,10 +284,6 @@ function Pager({ page, count, onChange }: { page: number; count: number; onChang
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------
-// Screen
-// ---------------------------------------------------------------------------------------------------------
-
 const EMPTY_TEXT: Record<HistoryFilter, { title: string; message: string }> = {
   all: { title: 'No games yet', message: 'Finish a match and it will show up here with your rewards.' },
   won: { title: 'No wins yet', message: 'Your victories will show up here. Go get the first one!' },
@@ -337,7 +319,6 @@ function HistoryPageView({ filter, page, onPage }: { filter: HistoryFilter; page
   );
 }
 
-/** Every finished game with its result and rewards, plus the player's overall record. */
 export default function GameHistoryScreen() {
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [page, setPage] = useState(0);

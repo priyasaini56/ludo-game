@@ -12,7 +12,6 @@ export type OnlineGameState =
   | { status: 'closed' }
   | { status: 'ready'; room: Room; controller: LudoGameController };
 
-/** Follows an online room's game and lets this phone act on its own turns. */
 export function useOnlineLudoGame(roomId: string): OnlineGameState {
   const [room, setRoom] = useState<Room | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,10 +87,7 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
   };
 }
 
-/**
- * Ids of the room's players who are on its screens right now (this player included), or null until the first
- * update arrives, so nobody is wrongly shown as away while it connects.
- */
+/** Null until the first update arrives, so nobody is wrongly shown as away while connecting. */
 export function useRoomPresence(roomId: string | undefined): ReadonlySet<string> | null {
   const [present, setPresent] = useState<ReadonlySet<string> | null>(null);
   useEffect(() => {
@@ -102,7 +98,6 @@ export function useRoomPresence(roomId: string | undefined): ReadonlySet<string>
   return present;
 }
 
-/** How long a reaction stays over its player's corner. */
 export const REACTION_SHOW_MS = 2200;
 /** Stops one player flooding the screen with emoji. */
 const REACTION_COOLDOWN_MS = 1200;
@@ -112,10 +107,7 @@ export interface ShownReaction extends Reaction {
   id: number;
 }
 
-/**
- * Emoji reactions for a match. Online (with a room id) they are sent to the other phones in the room;
- * in local games they just show on this screen. At most one is shown per player at a time.
- */
+/** With a room id reactions go to the other phones; in local games they only show on this screen. */
 export function useEmojiReactions(roomId: string | undefined): {
   shown: Partial<Record<PlayerColor, ShownReaction>>;
   react: (color: PlayerColor, emoji: ReactionEmoji) => void;

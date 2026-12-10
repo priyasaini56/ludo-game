@@ -1,4 +1,3 @@
--- Online game rooms: one row per room, holding the live game state.
 create table rooms (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
@@ -11,5 +10,5 @@ create table rooms (
   created_at timestamptz not null default now()
 );
 
--- Lets phones follow room changes live (Supabase Realtime).
+-- Lets phones follow room changes live.
 alter publication supabase_realtime add table rooms;

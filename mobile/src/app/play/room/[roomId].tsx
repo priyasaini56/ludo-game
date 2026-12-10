@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Crown, Hourglass, LogOut, Play, Share2 } from 'lucide-react-native';
+import { Crown, DoorOpen, Hourglass, LogOut, Play, Share2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Share, View } from 'react-native';
 
@@ -25,7 +25,6 @@ import { cn } from '@/utils/class-names';
 
 const MIN_PLAYERS = 2;
 
-/** Waiting Room: share the code, watch friends join, and (host only) start the game. */
 export default function WaitingRoomScreen() {
   const { roomId } = useLocalSearchParams<{ roomId: string }>();
   const [room, setRoom] = useState<Room | null>(null);
@@ -91,6 +90,8 @@ export default function WaitingRoomScreen() {
 
   // Going back keeps your seat: the room waits in "Your Rooms" until its host closes it.
   const stepAway = () => router.replace('/play/with-friends');
+  // Same, but the host goes home (where a Rejoin banner waits); members go to With Friends, where Your Rooms lists it.
+  const leaveForNow = () => (isHost ? router.dismissTo('/home') : stepAway());
 
   // Exiting for good: the host closes the room for everyone, anyone else gives up their seat.
   const exit = () =>
@@ -100,13 +101,16 @@ export default function WaitingRoomScreen() {
     });
 
   const confirmExit = () => {
-    if (!isHost) {
-      exit();
+    if (isHost) {
+      Alert.alert('Close this room?', 'Everyone in it will be sent out, and the code will stop working.', [
+        { text: 'Keep Room', style: 'cancel' },
+        { text: 'Close Room', style: 'destructive', onPress: exit },
+      ]);
       return;
     }
-    Alert.alert('Close this room?', 'Everyone in it will be sent out, and the code will stop working.', [
-      { text: 'Keep Room', style: 'cancel' },
-      { text: 'Close Room', style: 'destructive', onPress: exit },
+    Alert.alert('Exit this room?', 'You will give up your seat. Use Leave for Now to keep it and come back later.', [
+      { text: 'Stay', style: 'cancel' },
+      { text: 'Exit Room', style: 'destructive', onPress: exit },
     ]);
   };
 
@@ -160,16 +164,25 @@ export default function WaitingRoomScreen() {
               Waiting for the host to start the game…
             </AppText>
           )}
-          <Button
-            label={isHost ? 'Close Room' : 'Leave Room'}
-            variant="outline"
-            icon={<LogOut size={18} color={gold} />}
-            onPress={confirmExit}
-            disabled={busy || !room}
-            fullWidth
-          />
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <Button label="Leave for Now" variant="outline" icon={<DoorOpen size={18} color={gold} />} onPress={leaveForNow} disabled={busy} fullWidth />
+            </View>
+            <View className="flex-1">
+              <Button
+                label={isHost ? 'Close Room' : 'Exit Room'}
+                variant="outline"
+                icon={<LogOut size={18} color={gold} />}
+                onPress={confirmExit}
+                disabled={busy || !room}
+                fullWidth
+              />
+            </View>
+          </View>
           <AppText variant="micro" tone="muted" align="center">
-            Going back keeps your seat. Rejoin any time from With Friends.
+            {isHost
+              ? 'Leave for Now keeps your room open. Rejoin any time from Home or With Friends.'
+              : 'Leave for Now keeps your seat. Rejoin any time from With Friends → Your Rooms.'}
           </AppText>
         </>
       }>

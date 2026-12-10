@@ -30,7 +30,6 @@ export interface TextFieldProps
   label: string;
   icon?: LucideIcon;
   error?: string;
-  /** Renders the value hidden with a show/hide toggle. */
   secure?: boolean;
   compact?: boolean;
   className?: string;

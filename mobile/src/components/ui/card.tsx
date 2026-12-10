@@ -10,12 +10,10 @@ export interface CardProps extends Pick<AnimatedProps<ViewProps>, 'entering' | '
   contentClassName?: string;
 }
 
-/** Small gold diamond that marks the middle of a frame's top and bottom edges. */
 function FrameJewel({ className }: { className: string }) {
   return <View className={cn('absolute h-2.5 w-2.5 rotate-45 self-center border border-gold-pale bg-gold', className)} />;
 }
 
-/** Dark glass panel inside a thin polished-gold frame; use for forms and game panels. */
 export function Card({ children, className, contentClassName, entering, exiting }: CardProps) {
   return (
     <Animated.View

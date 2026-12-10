@@ -1,7 +1,4 @@
-/**
- * Where things sit on the classic 15×15 Ludo board, as [row, column] grid cells (fractions allowed for centres).
- * Corners: red top-left, green top-right, yellow bottom-right, blue bottom-left; play runs clockwise.
- */
+// Corners: red top-left, green top-right, yellow bottom-right, blue bottom-left; play runs clockwise.
 import { HOME, LAST_TRACK_POSITION, START_OFFSET, YARD, trackCell } from '@/game/ludo-rules';
 import type { PlayerColor } from '@/types/game';
 
@@ -45,7 +42,6 @@ export const YARD_ORIGINS: Record<PlayerColor, GridCell> = {
 /** Centres of the four resting spots inside a yard, relative to the yard's top-left cell. */
 const YARD_SPOTS: readonly GridCell[] = [[2, 2], [2, 4], [4, 2], [4, 4]];
 
-/** Where finished tokens gather: in their colour's triangle at the centre. */
 const HOME_SPOTS: Record<PlayerColor, GridCell> = {
   red: [7.5, 6.85],
   green: [6.85, 7.5],

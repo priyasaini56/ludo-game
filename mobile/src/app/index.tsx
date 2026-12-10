@@ -16,16 +16,12 @@ const MAX_LOGO_WIDTH = 290;
 const MAX_LINEUP_WIDTH = 480;
 /** Gap above the logo as a share of screen height, keeping it inside the arch and clear of any camera cut-out. */
 const LOGO_TOP_SHARE = 0.06;
-/** Share of the screen height the pawns and board may take. */
 const LINEUP_HEIGHT_SHARE = 0.3;
 const BANNER_TOP = 0.12;
 /** Where the back pawns' heads are, as a share of the lineup height: the die floats just above them. */
 const PAWN_HEADS_SHARE = 0.26;
 
-/**
- * Branded splash: logo in the palace arch, the welcome message, a glowing die floating above the four pawns
- * on their board, and a loading bar. Then it hands off to home (saved login) or login on its own.
- */
+/** Hands off to home (saved login) or login on its own once the loading bar finishes. */
 export default function SplashScreen() {
   const { width, height } = useWindowDimensions();
   // Checks for a saved login while the loading bar plays, so returning players skip the login screen.
@@ -59,7 +55,7 @@ export default function SplashScreen() {
 
       <View className="flex-1" />
 
-      {/* The die hovers in the light between the back pawns, as on the reference. */}
+      {/* Top padding lifts the die so it hovers just above the back pawns' heads. */}
       <View className="-mx-6 items-center" style={{ paddingTop: Math.max(0, diceSize * 0.85 - lineupHeight * PAWN_HEADS_SHARE) }}>
         <PawnLineup width={lineupWidth} />
         <View className="absolute top-0 self-center">

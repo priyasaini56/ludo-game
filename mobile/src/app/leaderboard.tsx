@@ -26,16 +26,14 @@ interface PodiumStyle {
   /** Height of the pedestal's front face. */
   height: number;
   avatar: number;
-  /** The card the player stands in. */
   card: string;
-  /** Front face, and the lighter slab on top that gives the block its depth. */
+  /** Front face; `top` is the lighter slab above it that gives the block depth. */
   block: string;
   top: string;
   crown: '--color-gold-light' | '--color-silver-light' | '--color-bronze-light';
   rankTone: 'onGold' | 'heading';
 }
 
-/** First place stands tallest in gold, second in silver, third in bronze. */
 const PODIUM: Record<1 | 2 | 3, PodiumStyle> = {
   1: {
     height: 70,
@@ -66,7 +64,6 @@ const PODIUM: Record<1 | 2 | 3, PodiumStyle> = {
   },
 };
 
-/** One of the top three: crown, avatar, name and wins in a framed card, standing on a numbered pedestal. */
 function PodiumSpot({ entry, place, isMe }: { entry: LeaderboardEntry | undefined; place: 1 | 2 | 3; isMe: boolean }) {
   const style = PODIUM[place];
   const crown = useThemeColor(style.crown);
@@ -178,7 +175,7 @@ function ScopedBoard({ scope }: { scope: LeaderboardScope }) {
   return <LoadGate state={board}>{(entries) => <Board entries={entries} scope={scope} />}</LoadGate>;
 }
 
-/** Top players by wins (coins break ties): everyone, just friends, or this week's games. */
+/** Ranked by wins, with coins breaking ties. */
 export default function LeaderboardScreen() {
   const [scope, setScope] = useState<LeaderboardScope>('global');
   return (

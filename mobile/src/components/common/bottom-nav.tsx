@@ -14,7 +14,7 @@ export type NavTab = 'home' | 'games' | 'friends' | 'profile';
 
 const TAB_ROUTES = { games: '/history', friends: '/friends', profile: '/profile' } as const;
 
-/** Opens a tab. Tabs replace each other, so Back from any of them returns to home. */
+/** Tabs replace each other, so Back from any of them returns to home. */
 export function goToTab(tab: NavTab, from: NavTab): void {
   if (tab === from) return;
   if (tab === 'home') router.dismissTo('/home');
@@ -37,13 +37,11 @@ const RIGHT_TABS: readonly TabItem[] = [
   { tab: 'profile', label: 'Profile', icon: User },
 ];
 
-/** Size of the raised gold dice button in the middle of the bar. */
 const PLAY_BUTTON_SIZE = 78;
 
 export interface BottomNavProps {
   active: NavTab;
   onSelect: (tab: NavTab) => void;
-  /** The big dice button in the middle: the quickest way into a game. */
   onPlay: () => void;
 }
 
@@ -69,7 +67,7 @@ function TabButton({ tab, label, icon: Icon, selected, onSelect }: TabItem & { s
   );
 }
 
-/** Dark tab bar with a gold edge and a raised gold-ringed dice "play" button; pads itself for the home-indicator area. */
+/** Pads itself for the home-indicator area. */
 export function BottomNav({ active, onSelect, onPlay }: BottomNavProps) {
   const insets = useSafeAreaInsets();
   const renderTabs = (tabs: readonly TabItem[]) =>

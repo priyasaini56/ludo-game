@@ -14,7 +14,6 @@ import { duration, enter } from '@/theme/motion';
 
 const AVATAR_SIZE = 104;
 
-/** Big avatar in a thick glowing gold ring, with a small pencil badge that opens the account settings. */
 function ProfileAvatar({ id, name }: { id: string; name: string }) {
   const onGold = useThemeColor('--color-text-on-gold');
   return (
@@ -31,7 +30,6 @@ function ProfileAvatar({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** The "Statistics" row; tapping it opens the player's totals underneath. */
 function StatisticsPanel({ record }: { record: PlayerRecord }) {
   const [open, setOpen] = useState(false);
   return (
@@ -79,7 +77,6 @@ function ProfileBody({ record }: { record: PlayerRecord }) {
   );
 }
 
-/** The player's card: avatar, record tiles, statistics, and links to the leaderboard and settings. */
 export default function ProfileScreen() {
   const record = useLoadable(fetchMyRecord);
   return (

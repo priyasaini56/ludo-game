@@ -19,7 +19,6 @@ const MAX_ROOM_NAME_LENGTH = 30;
 
 type PlayerCount = (typeof PLAYER_COUNTS)[number]['value'];
 
-/** Create Room: name it, pick the table size, then wait for friends in the room. */
 export default function CreateRoomScreen() {
   const firstName = getCachedUser()?.name.split(' ')[0];
   const [name, setName] = useState(firstName ? `${firstName}'s Room` : '');

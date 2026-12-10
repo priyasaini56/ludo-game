@@ -17,7 +17,6 @@ import { setVibrationEnabled, useVibrationEnabled } from '@/utils/vibration-feed
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
-/** Account, sound and vibration, the app version, then logging out. */
 export default function SettingsScreen() {
   const user = getCachedUser();
   const muted = useSoundMuted();

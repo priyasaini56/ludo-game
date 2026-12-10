@@ -10,7 +10,6 @@ import { joinRoom, normalizeRoomCode } from '@/services/room-service';
 
 const ROOM_CODE_LENGTH = 6;
 
-/** Join Room: type the code a friend shared to take a seat at their table. */
 export default function JoinRoomScreen() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);

@@ -19,7 +19,6 @@ type PlayerCount = (typeof PLAYER_COUNTS)[number]['value'];
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
-/** Pass & Play setup: how many people share this phone and which colours they play. */
 export default function PassAndPlayScreen() {
   const [count, setCount] = useState<PlayerCount>(2);
   const [colors, setColors] = useState<PlayerColor[]>(() => defaultColors(2));

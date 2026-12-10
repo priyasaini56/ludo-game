@@ -85,7 +85,6 @@ export interface AppTextProps extends TextProps {
   variant?: TextVariant;
   tone?: TextTone;
   align?: TextAlign;
-  /** Soft drop shadow that lifts titles off busy backgrounds. */
   raised?: boolean;
   className?: string;
 }

@@ -45,7 +45,6 @@ import { REACTION_EMOJIS, type DiceValue, type PlayerColor, type ReactionEmoji }
 import { cn } from '@/utils/class-names';
 import { setVibrationEnabled, tapFeedback, useVibrationEnabled } from '@/utils/vibration-feedback';
 
-/** The round, gold-rimmed dice button at the bottom. */
 const DICE_BUTTON_SIZE = 104;
 const MAX_BOARD_SIZE = 520;
 /** Height of a row of player badges above or below the board, and the gap around it. */
@@ -129,7 +128,6 @@ function SquareIconButton({ icon: Icon, label, onPress }: { icon: LucideIcon; la
   );
 }
 
-/** A small gold laurel branch; mirrored for the right side of the turn banner. */
 function Laurel({ mirrored = false }: { mirrored?: boolean }) {
   const [gold, dark] = useThemeColors(['--color-gold-light', '--color-gold-dark']);
   const leaves = [
@@ -190,7 +188,6 @@ function PlayerBadge({ player, active, isYou, away = false }: { player: LudoPlay
   );
 }
 
-/** One player's lane in the race panel: their colour, a glossy bar that fills as their tokens travel, and a percentage. */
 function RaceLane({ player, progress, leading }: { player: LudoPlayer; progress: number; leading: boolean }) {
   const gold = useThemeColor('--color-gold-light');
   const trackWidth = useSharedValue(0);
@@ -218,7 +215,6 @@ function RaceLane({ player, progress, leading }: { player: LudoPlayer; progress:
   );
 }
 
-/** "Race to Victory": the match info and every player's progress towards bringing all four tokens home. */
 function VictoryRace({ game, modeLabel, clock }: { game: LudoGame; modeLabel: string; clock: string }) {
   const gold = useThemeColor('--color-gold-light');
   const progress = game.players.map(playerProgress);
@@ -250,7 +246,6 @@ function VictoryRace({ game, modeLabel, clock }: { game: LudoGame; modeLabel: st
   );
 }
 
-/** A short line of encouragement based on who is ahead. */
 function motivation(game: LudoGame, myColor: PlayerColor | undefined): string {
   const standings = game.players.map((player) => ({ player, progress: playerProgress(player) })).sort((a, b) => b.progress - a.progress);
   const [leader, second] = standings;
@@ -275,7 +270,6 @@ interface Moment {
   subtitle: string;
 }
 
-/** The highlight worth celebrating on the board after the latest action, if any. */
 function momentFor(game: LudoGame): Moment | null {
   const playerOf = (color: PlayerColor) => game.players.find((player) => player.color === color);
   const event = game.event;
@@ -316,7 +310,6 @@ function Spark({ angle, burst, color }: { angle: number; burst: SharedValue<numb
   return <Animated.View className="absolute h-2 w-2 rounded-[1px]" style={[{ backgroundColor: color }, style]} />;
 }
 
-/** Plays once over the board: a ring and sparks burst out while the headline pops in and fades. */
 function MomentBurst({ moment, delayMs }: { moment: Moment; delayMs: number }) {
   const [goldColor, redColor, paleColor] = useThemeColors(['--color-gold-light', '--color-player-red-light', '--color-gold-pale']);
   const burst = useSharedValue(0);
@@ -389,8 +382,6 @@ function turnHint(game: LudoGame, controller: LudoGameController, isMyTurn: bool
   return eventMessage(game) ?? motivation(game, myColor);
 }
 
-/** Big gold dice button; the die flickers through faces while rolling, then lands with a small pop. */
-/** An emoji shown over its sender's yard: it fades in, stays, and fades out (no jump). */
 function ReactionBubble({ reaction, boardSize }: { reaction: ShownReaction; boardSize: number }) {
   const opacity = useSharedValue(0);
   useEffect(() => {
@@ -421,7 +412,6 @@ function ReactionBubble({ reaction, boardSize }: { reaction: ShownReaction; boar
   );
 }
 
-/** A small tray of emoji to react with. */
 function EmojiPicker({ onPick }: { onPick: (emoji: ReactionEmoji) => void }) {
   return (
     <Animated.View
@@ -480,7 +470,6 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
     };
   }, [rolling, lift, spin, pop]);
 
-  // A gentle pop when the die settles on its number.
   useEffect(() => {
     if (rolling) return;
     pop.set(withSequence(withTiming(1.1, { duration: duration.fast }), withSpring(1, spring.gentle)));
@@ -501,7 +490,6 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
       sound={false}
       accessibilityState={{ disabled: !enabled }}
       className={cn('items-center', !enabled && 'opacity-70')}>
-      {/* The glowing stand the button rests on. */}
       <View
         className="absolute rounded-full bg-gold-glow"
         style={{ width: DICE_BUTTON_SIZE * 1.55, height: DICE_BUTTON_SIZE * 0.32, top: DICE_BUTTON_SIZE * 0.82, opacity: enabled ? 0.55 : 0.2 }}
@@ -524,7 +512,6 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
   );
 }
 
-/** Dimmed full-screen layer with a centred card, for the winner, rules and leave-confirmation panels. */
 function Overlay({ children }: { children: ReactNode }) {
   return (
     <Animated.View entering={FadeIn.duration(duration.base)} className="absolute inset-0 z-30 items-center justify-center bg-shadow px-6">
@@ -545,7 +532,6 @@ const RULES = [
 
 export interface LudoGameViewProps {
   controller: LudoGameController;
-  /** Shown in the pill under the logo, e.g. "Pass & Play" or "Vs AI · Medium". */
   modeLabel: string;
   /** Colour played from this phone in AI and online games; undefined in Pass & Play (everyone shares it). */
   myColor?: PlayerColor;
@@ -560,7 +546,6 @@ export interface LudoGameViewProps {
   onCloseRoom?: () => void;
 }
 
-/** The match screen: player badges around the board, whose turn it is, and the dice. */
 export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId, match, onCloseRoom }: LudoGameViewProps) {
   const { game } = controller;
   const [boardArea, setBoardArea] = useState({ width: 0, height: 0 });
@@ -632,7 +617,6 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
 
         <VictoryRace game={game} modeLabel={modeLabel} clock={clock} />
 
-        {/* The board fills the free space, centred, with each player's badge over their corner. */}
         <View
           className="w-full flex-1 items-center justify-center"
           onLayout={(event) => setBoardArea({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
@@ -655,7 +639,6 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
           )}
         </View>
 
-        {/* Whose turn it is: a banner framed by laurels. */}
         <View
           className={cn(
             'w-full flex-row items-center gap-2 rounded-full border bg-glass pr-3 pl-2',
@@ -680,7 +663,6 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
           <Laurel mirrored />
         </View>
 
-        {/* The dice in the middle, two controls on each side. */}
         <View className="w-full flex-row items-center justify-between px-1">
           <View className="flex-row gap-2">
             <SquareIconButton icon={Smile} label="Send an emoji" onPress={() => setEmojiOpen((open) => !open)} />

@@ -1,28 +1,20 @@
-/*
- * Ludo Arena design tokens ("Royal Night"): the single source of truth for colors, type, radii and shadows.
- * Dark teal palace, metallic gold trim, burgundy banners and jewel-toned game colors.
- * Default Tailwind palettes are reset so only brand tokens are available as classes.
- * `static` keeps every token readable from JS via useCSSVariable (see use-theme-color.ts).
- */
+/* All design tokens live here; `static` lets JS read them via useCSSVariable. */
 @theme static {
   --color-*: initial;
   --color-transparent: transparent;
   --color-white: #ffffff;
   --color-black: #000000;
 
-  /* Palace night: screen backgrounds, from the brightest teal to the near-black floor */
   --color-night-glow: #1f5a66;
   --color-night-light: #133b48;
   --color-night-mid: #0c2a35;
   --color-night: #081d26;
   --color-night-deep: #040e14;
 
-  /* Stone pillars and arches of the palace hall */
   --color-pillar-light: #24505d;
   --color-pillar: #143541;
   --color-pillar-dark: #0a1f28;
 
-  /* Metallic gold: primary action color and every frame */
   --color-gold-pale: #fff4cc;
   --color-gold-light: #f8d97f;
   --color-gold: #e2ab45;
@@ -32,12 +24,10 @@
   --color-gold-line: rgba(232, 182, 84, 0.6);
   --color-gold-faint: rgba(232, 182, 84, 0.22);
 
-  /* Burgundy: banners, ribbons and the Season Pass */
   --color-burgundy-light: #b3303f;
   --color-burgundy: #861a2c;
   --color-burgundy-dark: #4c0d19;
 
-  /* Medal metals: second and third place on the leaderboard */
   --color-silver-light: #eef3f8;
   --color-silver: #a9bccf;
   --color-silver-dark: #4f647a;
@@ -45,7 +35,6 @@
   --color-bronze: #c8722f;
   --color-bronze-dark: #6b3110;
 
-  /* Card faces */
   --color-navy-light: #173262;
   --color-navy: #0d1d3d;
   --color-navy-deep: #081329;
@@ -53,14 +42,12 @@
   --color-emerald: #0f5c47;
   --color-emerald-dark: #06362a;
 
-  /* Game-mode accents: a bright edge and a dark face for each card */
   --color-mode-blue: #3d7dff;
   --color-mode-blue-face: #10275a;
   --color-mode-green: #25c98a;
   --color-mode-green-face: #0a3a33;
   --color-live: #e3283d;
 
-  /* Surfaces */
   --color-glass: rgba(9, 32, 42, 0.82);
   --color-glass-top: rgba(22, 60, 72, 0.9);
   --color-glass-bottom: rgba(5, 18, 25, 0.94);
@@ -72,20 +59,17 @@
   --color-highlight-soft: rgba(255, 255, 255, 0.12);
   --color-shadow: rgba(0, 0, 0, 0.6);
 
-  /* Text */
   --color-text: #ffffff;
   --color-text-soft: #e3ecee;
   --color-text-muted: #98b0b6;
   --color-text-heading: #fff1d0;
   --color-text-on-gold: #3a2205;
 
-  /* Feedback */
   --color-success: #35d27e;
   --color-error: #ff5d70;
   --color-error-soft: rgba(255, 93, 112, 0.14);
   --color-info-soft: rgba(232, 182, 84, 0.12);
 
-  /* Ludo players: glossy pawn highlight, body and shadow */
   --color-player-red-light: #ff7a6b;
   --color-player-red: #e0262f;
   --color-player-red-dark: #7d0b12;
@@ -99,7 +83,6 @@
   --color-player-blue: #1f5ee0;
   --color-player-blue-dark: #0b2878;
 
-  /* Board & dice */
   --color-board-path: #f6efdc;
   --color-board-line: #c7b085;
   --color-dice-face: #ffffff;
@@ -107,7 +90,7 @@
   --color-dice-side: #b7ae9c;
   --color-dice-pip: #c8141f;
 
-  /* Fonts: names must match the keys loaded in src/theme/fonts.ts */
+  /* Font names must match the keys loaded in src/theme/fonts.ts */
   --font-*: initial;
   --font-display: 'Cinzel_900Black';
   --font-heading: 'Cinzel_700Bold';
@@ -117,7 +100,6 @@
   --font-sans-extrabold: 'Poppins_700Bold';
   --font-sans-black: 'Poppins_800ExtraBold';
 
-  /* Type scale */
   --text-*: initial;
   --text-hero: 3rem;
   --text-hero--line-height: 3.25rem;
@@ -144,7 +126,6 @@
   --text-micro: 0.625rem;
   --text-micro--line-height: 0.8125rem;
 
-  /* Radii: tighter corners read more premium than bubbly ones */
   --radius-*: initial;
   --radius-sm: 8px;
   --radius-input: 12px;
@@ -153,14 +134,13 @@
   --radius-card-inner: 15px;
   --radius-full: 9999px;
 
-  /* Elevation & glow */
   --shadow-*: initial;
   --shadow-card: 0 16px 32px rgba(0, 0, 0, 0.55);
   --shadow-soft: 0 6px 14px rgba(0, 0, 0, 0.45);
   --shadow-glow-gold: 0 0 18px rgba(255, 198, 82, 0.55);
 }
 
-/* Surface gradients: use these utilities instead of composing gradient classes ad hoc. */
+/* Use these gradient utilities instead of composing gradient classes ad hoc. */
 @utility bg-gradient-night {
   @apply bg-linear-to-b from-night-mid via-night to-night-deep;
 }
@@ -169,7 +149,6 @@
   @apply bg-linear-to-b from-glass-top to-glass-bottom;
 }
 
-/* Polished gold: pale highlight on top, deep amber at the bottom. */
 @utility bg-gradient-gold {
   @apply bg-linear-to-b from-gold-pale via-gold-light to-gold;
 }
@@ -190,8 +169,6 @@
   @apply bg-linear-to-r from-gold-light via-gold to-gold-dark;
 }
 
-/* Home screen card faces. */
-/* Play Online: royal burgundy, like the palace banners. */
 @utility bg-gradient-play {
   @apply bg-linear-to-b from-burgundy-light via-burgundy to-burgundy-dark;
 }
@@ -208,12 +185,10 @@
   @apply bg-linear-to-b from-navy-light to-navy-deep;
 }
 
-/* Victory screen: the winner's row glows gold from the centre out. */
 @utility bg-gradient-winner {
   @apply bg-linear-to-r from-gold-deep via-gold-dark to-gold-deep;
 }
 
-/* Leaderboard podium: silver for second place, bronze for third (gold uses bg-gradient-gold-rim). */
 @utility bg-gradient-silver {
   @apply bg-linear-to-b from-silver-light via-silver to-silver-dark;
 }
