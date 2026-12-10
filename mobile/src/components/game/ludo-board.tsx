@@ -6,7 +6,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
   type AnimatableValue,
   type AnimationObject,
@@ -17,7 +16,7 @@ import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } 
 import { isSafeCell, stepsJustWalked, YARD, type LudoGame } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
-import { duration, spring } from '@/theme/motion';
+import { duration, easing } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { tapFeedback } from '@/utils/vibration-feedback';
 
@@ -199,8 +198,9 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
     if (walked < 1 || walked > MAX_WALK) {
       // Placing, fanning out or being captured: glide straight there.
       const delay = position === YARD && from !== YARD ? captureDelayMs : 0;
-      left.set(withDelay(delay, withSpring(targetLeft, spring.gentle)));
-      top.set(withDelay(delay, withSpring(targetTop, spring.gentle)));
+      const settle = { duration: duration.base, easing: easing.standard };
+      left.set(withDelay(delay, withTiming(targetLeft, settle)));
+      top.set(withDelay(delay, withTiming(targetTop, settle)));
       return;
     }
 

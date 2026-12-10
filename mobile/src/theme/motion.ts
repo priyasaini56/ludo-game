@@ -15,12 +15,7 @@ export const duration = {
   splash: 3200,
 } as const;
 
-export const spring = {
-  press: { damping: 14, stiffness: 340, mass: 0.6 },
-  bouncy: { damping: 8, stiffness: 180, mass: 0.8 },
-  gentle: { damping: 18, stiffness: 120, mass: 1 },
-} as const;
-
+/** Animations ease to a stop on a timer; the app uses no spring (bouncy) motion. */
 export const easing = {
   standard: Easing.bezier(0.2, 0, 0, 1),
   inOut: Easing.inOut(Easing.sin),
@@ -38,13 +33,11 @@ const STAGGER_MS = 80;
 export const enter = {
   fadeUp: (index = 0) =>
     FadeInDown.delay(index * STAGGER_MS)
-      .springify()
-      .damping(spring.gentle.damping)
-      .stiffness(spring.gentle.stiffness),
+      .duration(duration.slow)
+      .easing(easing.standard),
   pop: (index = 0) =>
     ZoomIn.delay(index * STAGGER_MS)
-      .springify()
-      .damping(spring.bouncy.damping)
-      .stiffness(spring.bouncy.stiffness),
+      .duration(duration.base)
+      .easing(easing.standard),
   fade: (index = 0) => FadeIn.delay(index * STAGGER_MS).duration(duration.slow),
 } as const;

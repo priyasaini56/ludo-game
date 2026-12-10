@@ -32,16 +32,15 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { RewardArt, Ribbon, Sparkles } from '@/components/game/ludo-victory-screen';
-import { LoadGate, Panel, PillTabs, WalletHeader, type PillOption } from '@/components/player/player-ui';
+import { LoadGate, Panel, PillTabs, RewardPopup, WalletHeader, type ClaimedReward, type PillOption } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
-import { FormMessage } from '@/components/ui/form-message';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
@@ -60,7 +59,6 @@ import {
 import { duration, enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
-const NOTICE_MS = 2500;
 const CARD_STAGGER_MS = 40;
 const TROPHY_WIDTH = 170;
 const TROPHY_HEIGHT = 138;
@@ -480,22 +478,18 @@ function AchievementsBody({ initial }: { initial: AchievementsData }) {
   const [data, setData] = useState(initial);
   const [filter, setFilter] = useState<Filter>('all');
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState<ClaimedReward | null>(null);
+  const closePopup = useCallback(() => setClaimed(null), []);
   const { achievements, record } = data;
   const shown = filter === 'all' ? achievements : achievements.filter((achievement) => achievement.category === filter);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
   const claim = async (achievement: Achievement) => {
     setBusyKey(achievement.key);
     try {
       await claimAchievement(achievement.key);
       setData(await loadAchievements());
-      setNotice(`${achievement.title}: you got ${formatReward(achievement.coins, achievement.gems)}!`);
+      setClaimed({ title: achievement.title, coins: achievement.coins, gems: achievement.gems });
     } catch (error) {
       Alert.alert('Could not claim the reward', error instanceof Error ? error.message : 'Please try again.');
       // Another phone may have claimed it already, so show what the server holds now.
@@ -510,11 +504,6 @@ function AchievementsBody({ initial }: { initial: AchievementsData }) {
       <WalletHeader record={record} />
       <Hero />
       <SummaryPanel achievements={achievements} />
-      {notice && (
-        <Animated.View entering={enter.fade()}>
-          <FormMessage message={notice} tone="info" />
-        </Animated.View>
-      )}
       <PillTabs options={FILTERS} value={filter} onChange={setFilter} scrollable />
       {/* Keyed by tab so each list fades in on its own. */}
       <View key={filter} className="gap-2.5">
@@ -529,6 +518,7 @@ function AchievementsBody({ initial }: { initial: AchievementsData }) {
           />
         ))}
       </View>
+      <RewardPopup reward={claimed} onClose={closePopup} />
     </>
   );
 }

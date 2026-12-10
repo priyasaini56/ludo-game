@@ -2,10 +2,10 @@
 import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
-import { createGame, defaultColors, parseGame, type LudoGame } from '@/game/ludo-rules';
+import { createGame, defaultColors, isDiceValue, parseGame, type LudoGame } from '@/game/ludo-rules';
 import { restoreSession, type User } from '@/services/auth-service';
 import { supabase } from '@/services/supabase-client';
-import { PLAYER_COLORS, REACTION_EMOJIS, type PlayerColor, type Reaction } from '@/types/game';
+import { PLAYER_COLORS, REACTION_EMOJIS, type DiceValue, type PlayerColor, type Reaction } from '@/types/game';
 
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
 
@@ -288,6 +288,39 @@ export function joinReactions(roomId: string, onReaction: (reaction: Reaction) =
   return {
     send: (reaction) => {
       void channel.send({ type: 'broadcast', event: 'reaction', payload: reaction }).catch(() => undefined);
+    },
+    leave: () => {
+      void supabase.removeChannel(channel);
+    },
+  };
+}
+
+export interface RollSignal {
+  gameKey: number;
+  actionCount: number;
+  value: DiceValue;
+}
+
+function isRollSignal(value: unknown): value is RollSignal {
+  if (!isRecord(value)) return false;
+  return typeof value.gameKey === 'number' && typeof value.actionCount === 'number' && isDiceValue(value.value);
+}
+
+export interface RollChannel {
+  send: (signal: RollSignal) => void;
+  leave: () => void;
+}
+
+export function joinRollSignals(roomId: string, onRoll: (signal: RollSignal) => void): RollChannel {
+  const channel = supabase
+    .channel(`rolls-${roomId}`, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'roll' }, ({ payload }) => {
+      if (isRollSignal(payload)) onRoll(payload);
+    })
+    .subscribe();
+  return {
+    send: (signal) => {
+      void channel.send({ type: 'broadcast', event: 'roll', payload: signal }).catch(() => undefined);
     },
     leave: () => {
       void supabase.removeChannel(channel);

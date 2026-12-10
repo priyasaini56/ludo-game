@@ -82,14 +82,14 @@ Days and weeks follow the phone's local time: a day starts at midnight, a week s
 
 ## Match rewards
 
-Paid when a match finishes, by finishing place. Pass & Play pays the first seat (the phone's owner). Leaving a match early pays nothing.
+Paid when a match finishes, by finishing place. Only the winner (1st place) gets a diamond: exactly 1 per won match, in every mode. Pass & Play pays the first seat (the phone's owner). Leaving a match early pays nothing.
 
 | Place | Pass & Play | With AI | Online (With Friends) |
 |---|---|---|---|
-| 1st | 30 coins, 1 diamond, 10 pts | 50 coins, 2 diamonds, 25 pts | 100 coins, 3 diamonds, 100 pts |
-| 2nd | 20 coins, 1 diamond, 5 pts | 30 coins, 1 diamond, 15 pts | 60 coins, 2 diamonds, 50 pts |
-| 3rd | 10 coins, 1 diamond, 3 pts | 15 coins, 1 diamond, 8 pts | 35 coins, 1 diamond, 25 pts |
-| 4th | 5 coins, 1 diamond, 1 pt | 5 coins, 1 diamond, 3 pts | 20 coins, 1 diamond, 10 pts |
+| 1st | 30 coins, 1 diamond, 10 pts | 50 coins, 1 diamond, 25 pts | 100 coins, 1 diamond, 100 pts |
+| 2nd | 20 coins, 5 pts | 30 coins, 15 pts | 60 coins, 50 pts |
+| 3rd | 10 coins, 3 pts | 15 coins, 8 pts | 35 coins, 25 pts |
+| 4th | 5 coins, 1 pt | 5 coins, 3 pts | 20 coins, 10 pts |
 
 ## Daily login (Rewards screen)
 

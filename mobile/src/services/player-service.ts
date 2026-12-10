@@ -20,21 +20,21 @@ export type MatchMode = 'pass_and_play' | 'with_ai' | 'with_friends';
 const MATCH_REWARDS: Record<MatchMode, readonly Rewards[]> = {
   pass_and_play: [
     { coins: 30, gems: 1, score: 10 },
-    { coins: 20, gems: 1, score: 5 },
-    { coins: 10, gems: 1, score: 3 },
-    { coins: 5, gems: 1, score: 1 },
+    { coins: 20, gems: 0, score: 5 },
+    { coins: 10, gems: 0, score: 3 },
+    { coins: 5, gems: 0, score: 1 },
   ],
   with_ai: [
-    { coins: 50, gems: 2, score: 25 },
-    { coins: 30, gems: 1, score: 15 },
-    { coins: 15, gems: 1, score: 8 },
-    { coins: 5, gems: 1, score: 3 },
+    { coins: 50, gems: 1, score: 25 },
+    { coins: 30, gems: 0, score: 15 },
+    { coins: 15, gems: 0, score: 8 },
+    { coins: 5, gems: 0, score: 3 },
   ],
   with_friends: [
-    { coins: 100, gems: 3, score: 100 },
-    { coins: 60, gems: 2, score: 50 },
-    { coins: 35, gems: 1, score: 25 },
-    { coins: 20, gems: 1, score: 10 },
+    { coins: 100, gems: 1, score: 100 },
+    { coins: 60, gems: 0, score: 50 },
+    { coins: 35, gems: 0, score: 25 },
+    { coins: 20, gems: 0, score: 10 },
   ],
 };
 const NO_REWARDS: Rewards = { coins: 0, gems: 0, score: 0 };

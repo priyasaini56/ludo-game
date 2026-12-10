@@ -54,8 +54,9 @@ void AsyncStorage.getItem(MUTED_KEY).then(
 function prepareAudio(): void {
   if (audioModeSet) return;
   audioModeSet = true;
-  // Respect the silent switch and let the player's own music keep going.
-  void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
+  // Game sounds follow media volume only: when false, Android also blocks them whenever the ringer is silent or on vibrate.
+  // The player's own music keeps going underneath.
+  void setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => undefined);
 }
 
 function safely(action: () => void): void {

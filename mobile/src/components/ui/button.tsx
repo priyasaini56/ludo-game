@@ -7,7 +7,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -15,7 +14,7 @@ import Animated, {
 import { AppText, type TextTone, type TextVariant } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { useThemeColor, type ColorToken } from '@/hooks/use-theme-color';
-import { duration, easing, pressScale, spring } from '@/theme/motion';
+import { duration, easing, pressScale } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
 export type ButtonVariant = 'gold' | 'outline';
@@ -141,7 +140,7 @@ export function Button({
       scaleTo={pressScale.subtle}
       onPress={onPress}
       onPressIn={() => sink.set(withTiming(1, { duration: duration.instant }))}
-      onPressOut={() => sink.set(withSpring(0, spring.bouncy))}
+      onPressOut={() => sink.set(withTiming(0, { duration: duration.fast, easing: easing.standard }))}
       onLayout={handleLayout}
       className={cn(fullWidth && 'self-stretch', disabled && 'opacity-50', className)}
       style={{ height: sizing.height + EDGE_DEPTH }}>

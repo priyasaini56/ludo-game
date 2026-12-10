@@ -8,7 +8,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -44,7 +43,7 @@ import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReactio
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
 import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
-import { duration, enter, spring } from '@/theme/motion';
+import { duration, easing, enter } from '@/theme/motion';
 import { REACTION_EMOJIS, type DiceValue, type PlayerColor, type ReactionEmoji } from '@/types/game';
 import { cn } from '@/utils/class-names';
 import { setVibrationEnabled, tapFeedback, useVibrationEnabled } from '@/utils/vibration-feedback';
@@ -233,7 +232,7 @@ function RacePin({ standing, trackWidth, leading, isYou }: {
   const gold = useThemeColor('--color-gold-light');
   const shown = useSharedValue(standing.progress);
   useEffect(() => {
-    shown.set(withSpring(standing.progress, spring.gentle));
+    shown.set(withTiming(standing.progress, { duration: duration.slow, easing: easing.standard }));
   }, [standing.progress, shown]);
   const style = useAnimatedStyle(() => {
     const x = trackWidth.get() * shown.get() - RACE_PIN_SIZE / 2;
@@ -263,7 +262,7 @@ function RaceBar({ race, myColor }: { race: RaceState; myColor: PlayerColor | un
   const trackWidth = useSharedValue(0);
   const best = useSharedValue(race.best);
   useEffect(() => {
-    best.set(withSpring(race.best, spring.gentle));
+    best.set(withTiming(race.best, { duration: duration.slow, easing: easing.standard }));
   }, [race.best, best]);
   const fillStyle = useAnimatedStyle(() => ({ width: trackWidth.get() * best.get() }));
   const { leader } = race;
@@ -373,113 +372,92 @@ function nameFor(game: LudoGame, color: PlayerColor, myColor: PlayerColor | unde
 }
 
 /** Title and subtitle pairs for a token reaching home; `{name}` becomes the player. One is picked per move so they vary. */
-const HOME_LINES: readonly [string, string][] = [
-  ['Awesome! 🎉', 'Congratulations, {name}! 🥳'],
-  ['Brilliant Move! 🌟', 'You are on fire 🔥'],
-  ['Fantastic! ✨', 'One step closer to the crown 👑'],
-  ['Nailed It! 🙌', 'Keep the party going 🎊'],
-  ['Superb! 💫', 'Way to go, {name}! 🚀'],
+/** Title, then the line for the player holding this phone, then the line naming anyone else ({name}). */
+type MomentLine = readonly [title: string, mine: string, theirs: string];
+/** Captures also need a line for when this phone's player is the one sent back. */
+type CaptureLine = readonly [title: string, mine: string, hit: string, theirs: string];
+
+const HOME_LINES: readonly MomentLine[] = [
+  ['Awesome! 🎉', 'Congratulations! 🥳', 'Congratulations, {name}! 🥳'],
+  ['Brilliant Move! 🌟', 'You are on fire 🔥', '{name} is on fire 🔥'],
+  ['Fantastic! ✨', 'One step closer to the crown 👑', '{name} is one step closer to the crown 👑'],
+  ['Nailed It! 🙌', 'Keep the party going 🎊', 'Keep the party going, {name} 🎊'],
+  ['Superb! 💫', 'Way to go! 🚀', 'Way to go, {name}! 🚀'],
 ];
-const LAST_ONE_HOME_LINES: readonly [string, string][] = [
-  ['So Close! 🔥', 'Victory is calling 🏆'],
-  ['Almost There! ⚡', 'The crown is within reach 👑'],
+const LAST_ONE_HOME_LINES: readonly MomentLine[] = [
+  ['So Close! 🔥', 'Victory is calling 🏆', 'Victory is calling, {name} 🏆'],
+  ['Almost There! ⚡', 'The crown is within reach 👑', 'The crown is within reach for {name} 👑'],
 ];
-const FINAL_HOME_LINES: readonly [string, string][] = [['Champion! 🏆', 'Congratulations, {name}! 🎉']];
-const RIVAL_HOME_LINES: readonly [string, string][] = [
-  ['Rival Scores! 😬', '{name} is pulling ahead'],
-  ['Watch Out! ⏳', '{name} is getting closer'],
-  ['Uh-oh! 😮', 'Time to strike back ⚔️'],
+const FINAL_HOME_LINES: readonly MomentLine[] = [['Champion! 🏆', 'Congratulations! 🎉', 'Congratulations, {name}! 🎉']];
+
+const SIX_LINES: readonly MomentLine[] = [
+  ['Boom! 🎲', 'Roll again ✨', 'Roll again, {name} ✨'],
+  ['Jackpot! 💰', 'The dice love you 💖', 'The dice love {name} 💖'],
+  ['High Roller! 🎯', 'Bonus roll unlocked ⚡', 'Bonus roll for {name} ⚡'],
+  ['Sixer! 🔥', 'Keep that streak alive 🚀', 'Keep that streak alive, {name} 🚀'],
+];
+const CAPTURE_LINES: readonly CaptureLine[] = [
+  ['Gotcha! 😎', '{victim} never saw it coming', 'You never saw it coming', '{victim} never saw it coming'],
+  ['Boom! 💥', 'What a strike! ⚔️', '{by} got you this time ⚔️', 'What a strike, {by}! ⚔️'],
+  ['Knockout! 🥊', 'You knocked out {victim} 🔥', '{by} knocked you out 🔥', '{by} knocks out {victim} 🔥'],
+  ['Oops, Sorry! 😂', 'Better luck next time, {victim} 🙈', 'Better luck next time 🙈', 'Better luck next time, {victim} 🙈'],
+];
+const THREE_SIXES_LINES: readonly MomentLine[] = [
+  ['Too Hot! 🥵', 'The dice need a break 🧊', 'The dice need a break 🧊'],
+  ['Whoa There! 😵', 'Next player is up ⏭️', 'Next player is up ⏭️'],
 ];
 
-const SIX_LINES: readonly [string, string][] = [
-  ['Boom! 🎲', 'Roll again, superstar ✨'],
-  ['Jackpot! 💰', 'The dice love you 💖'],
-  ['High Roller! 🎯', 'Bonus roll unlocked ⚡'],
-  ['Sixer! 🔥', 'Keep that streak alive 🚀'],
+const SAFE_LINES: readonly MomentLine[] = [
+  ['Untouchable! 🛡️', 'Main character energy ✨', 'Main character energy, {name} ✨'],
+  ['No Cap! 🧢', 'Chillin like a villain 😎', '{name} is chillin like a villain 😎'],
+  ['Vibe Check ✅', 'Zero stress, all slay 💅', 'Zero stress, all slay 💅'],
+  ['Big Brain! 🧠', 'That move was fr fr 💯', 'That move was fr fr 💯'],
+  ['Slay! 💚', 'They could never 💅', 'They could never, {name} 💅'],
+  ['Built Different 😤', 'Living rent free here 🏝️', '{name} is living rent free here 🏝️'],
 ];
-const RIVAL_SIX_LINES: readonly [string, string][] = [
-  ['Big Roll! 😮', '{by} is on a roll'],
-  ['Heads Up! 👀', '{by} gets a bonus roll'],
+const RELEASE_LINES: readonly MomentLine[] = [
+  ["Let's Go! 🚀", 'Into the race! 🏁', 'Into the race, {name}! 🏁'],
+  ['Here We Go! 💨', 'The adventure starts now ✨', 'The adventure starts now ✨'],
+  ['Unleashed! ⚡', 'Time to make some moves 😎', 'Time to make some moves, {name} 😎'],
 ];
-const STRIKE_LINES: readonly [string, string][] = [
-  ['Gotcha! 😎', '{victim} never saw it coming'],
-  ['Boom! 💥', 'What a strike, {by}! ⚔️'],
-  ['Knockout! 🥊', 'Nothing can stop you 🔥'],
-  ['Oops, Sorry! 😂', 'Better luck next time, {victim} 🙈'],
-];
-const HIT_LINES: readonly [string, string][] = [
-  ['Ouch! 😵', '{by} got you this time'],
-  ['No Way! 😱', 'Revenge time ⚔️'],
-  ['Oh No! 💔', 'Shake it off and fight back 💪'],
-];
-const CLASH_LINES: readonly [string, string][] = [
-  ['Clash! ⚔️', '{by} strikes {victim}'],
-  ['Showdown! 💥', '{by} is on the attack'],
-];
-const THREE_SIXES_LINES: readonly [string, string][] = [
-  ['Too Hot! 🥵', 'The dice need a break 🧊'],
-  ['Whoa There! 😵', 'Next player is up ⏭️'],
+const LANE_LINES: readonly MomentLine[] = [
+  ['Final Stretch! 🏁', 'The finish line is calling 🏆', 'The finish line is calling, {name} 🏆'],
+  ['Victory Lane! 🌈', 'Nobody can stop you now 💪', 'Nobody can stop {name} now 💪'],
 ];
 
-const SAFE_LINES: readonly [string, string][] = [
-  ['Untouchable! 🛡️', 'Main character energy ✨'],
-  ['No Cap! 🧢', 'Chillin like a villain 😎'],
-  ['Vibe Check ✅', 'Zero stress, all slay 💅'],
-  ['Big Brain! 🧠', 'That move was fr fr 💯'],
-  ['Slay! 💚', 'They could never, {name} 💅'],
-  ['Built Different 😤', 'Living rent free here 🏝️'],
-];
-const RELEASE_LINES: readonly [string, string][] = [
-  ["Let's Go! 🚀", 'Into the race, {name}! 🏁'],
-  ['Here We Go! 💨', 'The adventure starts now ✨'],
-  ['Unleashed! ⚡', 'Time to make some moves 😎'],
-];
-const LANE_LINES: readonly [string, string][] = [
-  ['Final Stretch! 🏁', 'The finish line is calling 🏆'],
-  ['Victory Lane! 🌈', 'Nobody can stop you now 💪'],
-];
-
-/** The popup for the latest action, worded for whoever holds this phone: cheering them, warning them, or neutral. */
+/** The popup for the latest action: the same line on every phone, saying "you" to this phone's player and naming everyone else. */
 function momentFor(game: LudoGame, myColor: PlayerColor | undefined): Moment | null {
-  const name = (color: PlayerColor) => nameFor(game, color, myColor);
-  // Your own wins are cheered with "champ"; in Pass & Play the player's name is used.
-  const cheer = (color: PlayerColor) => (color === myColor ? 'champ' : name(color));
-  // A different line each move, so the same moment doesn't always say the same thing.
-  const pick = (kind: MomentKind, lines: readonly [string, string][], names: { by?: string; victim?: string; name?: string }): Moment => {
-    const [title, subtitle] = lines[game.actionCount % lines.length];
-    const filled = subtitle
-      .replace('{by}', names.by ?? '')
-      .replace('{victim}', names.victim ?? '')
-      .replace('{name}', names.name ?? '');
-    return { kind, title, subtitle: filled };
+  const playerOf = (color: PlayerColor) => game.players.find((player) => player.color === color);
+  const name = (color: PlayerColor) => playerOf(color)?.name ?? color;
+  const fill = (text: string, names: { by?: string; victim?: string; name?: string }) =>
+    text.replace('{by}', names.by ?? '').replace('{victim}', names.victim ?? '').replace('{name}', names.name ?? '');
+  // A different line each move (the same index on every phone), so a moment doesn't always say the same thing.
+  const nth = <T,>(lines: readonly T[]) => lines[game.actionCount % lines.length];
+  const about = (kind: MomentKind, lines: readonly MomentLine[], color: PlayerColor): Moment => {
+    const [title, mine, theirs] = nth(lines);
+    return { kind, title, subtitle: color === myColor ? mine : fill(theirs, { name: name(color) }) };
   };
-  const isRival = (color: PlayerColor) => myColor !== undefined && color !== myColor;
   const event = game.event;
 
   if (event?.type === 'home') {
-    const player = game.players.find((candidate) => candidate.color === event.color);
+    const player = playerOf(event.color);
     const left = player ? TOKENS_PER_PLAYER - homeCount(player) : 0;
-    const lines = isRival(event.color) ? RIVAL_HOME_LINES : left === 0 ? FINAL_HOME_LINES : left === 1 ? LAST_ONE_HOME_LINES : HOME_LINES;
-    return pick('home', lines, { name: cheer(event.color) });
+    return about('home', left === 0 ? FINAL_HOME_LINES : left === 1 ? LAST_ONE_HOME_LINES : HOME_LINES, event.color);
   }
   if (event?.type === 'capture') {
-    const names = { by: cheer(event.by), victim: name(event.victim) };
-    if (event.victim === myColor) return pick('capture', HIT_LINES, { by: name(event.by) });
-    return pick('capture', isRival(event.by) ? CLASH_LINES : STRIKE_LINES, names);
+    const [title, mine, hit, theirs] = nth(CAPTURE_LINES);
+    const text = event.by === myColor ? mine : event.victim === myColor ? hit : theirs;
+    return { kind: 'capture', title, subtitle: fill(text, { by: name(event.by), victim: name(event.victim) }) };
   }
-  if (event?.type === 'three-sixes') return pick('oops', THREE_SIXES_LINES, {});
-  if (game.phase === 'move' && game.dice === 6) {
-    const roller = currentPlayer(game).color;
-    return pick('six', isRival(roller) ? RIVAL_SIX_LINES : SIX_LINES, { by: name(roller) });
-  }
-  // Quieter moments, only for this phone's own moves, so opponents' turns don't flood the board with popups.
+  if (event?.type === 'three-sixes') return about('oops', THREE_SIXES_LINES, event.color);
+  if (game.phase === 'move' && game.dice === 6) return about('six', SIX_LINES, currentPlayer(game).color);
+  // Quieter moments are skipped for computer players, so their turns don't flood the board with popups.
   const move = game.lastMove;
-  if (move && move.action === game.actionCount && !isRival(move.color)) {
-    const names = { name: cheer(move.color) };
-    if (move.from === YARD) return pick('release', RELEASE_LINES, names);
-    if (move.from <= LAST_TRACK_POSITION && move.to > LAST_TRACK_POSITION && move.to < HOME) return pick('lane', LANE_LINES, names);
+  if (move && move.action === game.actionCount && playerOf(move.color)?.kind !== 'bot') {
+    if (move.from === YARD) return about('release', RELEASE_LINES, move.color);
+    if (move.from <= LAST_TRACK_POSITION && move.to > LAST_TRACK_POSITION && move.to < HOME) return about('lane', LANE_LINES, move.color);
     const cell = trackCell(move.color, move.to);
-    if (cell !== null && isSafeCell(cell)) return pick('safe', SAFE_LINES, names);
+    if (cell !== null && isSafeCell(cell)) return about('safe', SAFE_LINES, move.color);
   }
   return null;
 }
@@ -572,7 +550,7 @@ function MomentBurst({ moment, delayMs, size }: { moment: Moment; delayMs: numbe
   const pop = useSharedValue(0);
   useEffect(() => {
     burst.set(withDelay(delayMs, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) })));
-    pop.set(withDelay(delayMs, withSequence(withSpring(1, spring.bouncy), withDelay(850, withTiming(0, { duration: duration.base })))));
+    pop.set(withDelay(delayMs, withSequence(withTiming(1, { duration: duration.base, easing: easing.standard }), withDelay(850, withTiming(0, { duration: duration.base })))));
   }, [burst, pop, delayMs]);
   const ringStyle = useAnimatedStyle(() => {
     const b = burst.get();
@@ -737,7 +715,7 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
       ),
     );
     // The first knock is right at the start of the sound: a small squash and a buzz on it.
-    pop.set(withDelay(SOUND_LEAD_MS, withSequence(withTiming(0.9, { duration: 40 }), withSpring(1, spring.gentle))));
+    pop.set(withDelay(SOUND_LEAD_MS, withSequence(withTiming(0.9, { duration: 40 }), withTiming(1, { duration: duration.fast, easing: easing.standard }))));
     const firstKnock = setTimeout(tapFeedback, SOUND_LEAD_MS);
     return () => {
       clearTimeout(firstKnock);
@@ -746,7 +724,7 @@ function DiceButton({ value, rolling, enabled, onPress }: { value: DiceValue; ro
 
   useEffect(() => {
     if (rolling) return;
-    pop.set(withSequence(withTiming(1.1, { duration: duration.fast }), withSpring(1, spring.gentle)));
+    pop.set(withSequence(withTiming(1.1, { duration: duration.fast }), withTiming(1, { duration: duration.fast, easing: easing.standard })));
     // `value` is a trigger too: an online opponent's roll lands without this phone rolling.
   }, [rolling, value, pop]);
 

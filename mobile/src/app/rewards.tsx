@@ -1,14 +1,13 @@
 import { Check, Flame, Gift, Target, Trophy, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { RewardArt, Ribbon, Sparkles, type RewardArtKind } from '@/components/game/ludo-victory-screen';
-import { LoadGate, Panel, WalletHeader } from '@/components/player/player-ui';
+import { LoadGate, Panel, RewardPopup, WalletHeader, type ClaimedReward } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
-import { FormMessage } from '@/components/ui/form-message';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColors } from '@/hooks/use-theme-color';
@@ -28,7 +27,6 @@ import {
 import { duration, enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
-const NOTICE_MS = 2500;
 const GIFT_WIDTH = 172;
 const GIFT_HEIGHT = 146;
 const DAYS = LOGIN_REWARDS.length;
@@ -407,21 +405,17 @@ function MissionPanel({ index, icon: Icon, title, note, missions, busy, onClaim 
 function RewardsBody({ initial }: { initial: RewardsData }) {
   const [data, setData] = useState(initial);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState<ClaimedReward | null>(null);
+  const closePopup = useCallback(() => setClaimed(null), []);
   const { overview, record } = data;
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
 
-  const claim = async (key: string, run: () => Promise<void>, earned: string) => {
+  const claim = async (key: string, run: () => Promise<void>, earned: ClaimedReward) => {
     setBusyKey(key);
     try {
       await run();
       setData(await loadRewards());
-      setNotice(`You got ${earned}!`);
+      setClaimed(earned);
     } catch (error) {
       Alert.alert('Could not claim the reward', error instanceof Error ? error.message : 'Please try again.');
     } finally {
@@ -431,23 +425,20 @@ function RewardsBody({ initial }: { initial: RewardsData }) {
 
   const loginReward = LOGIN_REWARDS[overview.login.day - 1];
   const claimMissionReward = (mission: Mission) =>
-    void claim(mission.key, () => claimMission(mission.key), formatReward(mission.coins, mission.gems));
+    void claim(mission.key, () => claimMission(mission.key), { title: mission.title, coins: mission.coins, gems: mission.gems });
 
   return (
     <>
       <WalletHeader record={record} />
 
       <Hero />
-      {notice && (
-        <Animated.View entering={enter.fade()}>
-          <FormMessage message={notice} tone="info" />
-        </Animated.View>
-      )}
       <DayGrid overview={overview} />
       <ClaimBar
         overview={overview}
         busy={busyKey === 'login'}
-        onClaim={() => void claim('login', claimLoginReward, formatReward(loginReward.coins, loginReward.gems))}
+        onClaim={() =>
+          void claim('login', claimLoginReward, { title: `Day ${overview.login.day} Login Reward`, coins: loginReward.coins, gems: loginReward.gems })
+        }
       />
       <StreakPanel overview={overview} />
       <MissionPanel
@@ -468,6 +459,7 @@ function RewardsBody({ initial }: { initial: RewardsData }) {
         busy={busyKey !== null}
         onClaim={claimMissionReward}
       />
+      <RewardPopup reward={claimed} onClose={closePopup} />
     </>
   );
 }

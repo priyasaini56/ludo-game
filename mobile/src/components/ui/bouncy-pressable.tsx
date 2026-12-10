@@ -5,10 +5,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { playSound } from '@/services/game-sounds';
-import { pressScale, spring } from '@/theme/motion';
+import { duration, easing, pressScale } from '@/theme/motion';
 import { tapFeedback } from '@/utils/vibration-feedback';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -42,12 +42,12 @@ export function BouncyPressable({
   }));
 
   const handlePressIn = (event: GestureResponderEvent) => {
-    pressed.set(withSpring(1, spring.press));
+    pressed.set(withTiming(1, { duration: duration.instant, easing: easing.standard }));
     onPressIn?.(event);
   };
 
   const handlePressOut = (event: GestureResponderEvent) => {
-    pressed.set(withSpring(0, spring.bouncy));
+    pressed.set(withTiming(0, { duration: duration.fast, easing: easing.standard }));
     onPressOut?.(event);
   };
 

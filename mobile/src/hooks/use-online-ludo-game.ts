@@ -3,7 +3,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { currentPlayer, moveToken, randomDiceValue, rollDice, type LudoGame } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
-import { fetchRoom, joinReactions, joinRoomPresence, saveGameState, subscribeToRoom, type ReactionChannel, type Room } from '@/services/room-service';
+import {
+  fetchRoom,
+  joinReactions,
+  joinRollSignals,
+  joinRoomPresence,
+  saveGameState,
+  subscribeToRoom,
+  type ReactionChannel,
+  type Room,
+  type RollChannel,
+} from '@/services/room-service';
 import type { DiceValue, PlayerColor, Reaction, ReactionEmoji } from '@/types/game';
 
 export type OnlineGameState =
@@ -12,48 +22,93 @@ export type OnlineGameState =
   | { status: 'closed' }
   | { status: 'ready'; room: Room; controller: LudoGameController };
 
+/** An opponent's roll seen here; it is saved the moment they tap, so this die tumbles alongside theirs before the result shows. */
+function opponentRoll(before: LudoGame | null | undefined, after: LudoGame | null | undefined, myId: string | undefined): DiceValue | null {
+  if (!before || !after || before.startedAt !== after.startedAt) return null;
+  // In the roll phase the only possible action is a roll, so one step on from it is exactly that roll.
+  if (before.phase !== 'roll' || after.actionCount !== before.actionCount + 1 || !after.lastRoll) return null;
+  return currentPlayer(before).userId === myId ? null : after.lastRoll.value;
+}
+
 export function useOnlineLudoGame(roomId: string): OnlineGameState {
-  const [room, setRoom] = useState<Room | null>(null);
+  const [room, setRoomState] = useState<Room | null>(null);
+  const roomRef = useRef<Room | null>(null);
+  // While set, the board keeps showing `game` and the die tumbles to `value`, then the latest room state shows (any player's roll).
+  const [replay, setReplay] = useState<{ game: LudoGame; value: DiceValue } | null>(null);
+  const replayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replayedRoll = useRef<{ gameKey: number; actionCount: number } | null>(null);
+  const rollChannel = useRef<RollChannel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
-  const [pendingRoll, setPendingRoll] = useState<DiceValue | null>(null);
-  const rolling = pendingRoll !== null;
   const [saving, setSaving] = useState(false);
-  const rollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const myId = getCachedUser()?.id;
+
+  const startReplay = useCallback((before: LudoGame, value: DiceValue) => {
+    replayedRoll.current = { gameKey: before.startedAt, actionCount: before.actionCount + 1 };
+    setReplay({ game: before, value });
+    replayTimer.current = setTimeout(() => {
+      replayTimer.current = null;
+      setReplay(null);
+    }, ROLL_ANIMATION_MS);
+  }, []);
+
+  const setRoom = useCallback(
+    (next: Room) => {
+      const current = roomRef.current;
+      // Never step backwards: realtime events and our own saves can arrive in any order.
+      if (current && current.version > next.version) return;
+      const seen = replayedRoll.current;
+      const alreadyTumbled = seen !== null && seen.gameKey === next.game?.startedAt && seen.actionCount === next.game.actionCount;
+      const value = replayTimer.current || alreadyTumbled ? null : opponentRoll(current?.game, next.game, myId);
+      if (value !== null && current?.game) startReplay(current.game, value);
+      roomRef.current = next;
+      setRoomState(next);
+    },
+    [myId, startReplay],
+  );
 
   useEffect(() => {
     let active = true;
-    // Never step backwards: realtime events and our own saves can arrive in any order.
-    const accept = (next: Room) => setRoom((current) => (current && current.version > next.version ? current : next));
     fetchRoom(roomId).then(
       (loaded) => {
         if (!active) return;
-        if (loaded) accept(loaded);
+        if (loaded) setRoom(loaded);
         else setClosed(true);
       },
       (loadError: unknown) => active && setError(loadError instanceof Error ? loadError.message : 'Could not load the game.'),
     );
-    const unsubscribe = subscribeToRoom(roomId, { onRoom: accept, onClosed: () => setClosed(true) });
+    const unsubscribe = subscribeToRoom(roomId, { onRoom: setRoom, onClosed: () => setClosed(true) });
+    rollChannel.current = joinRollSignals(roomId, (signal) => {
+      const current = roomRef.current?.game;
+      if (replayTimer.current || !current || current.phase !== 'roll') return;
+      if (current.startedAt !== signal.gameKey || current.actionCount !== signal.actionCount) return;
+      if (currentPlayer(current).userId === myId) return;
+      startReplay(current, signal.value);
+    });
     return () => {
       active = false;
       unsubscribe();
-      if (rollTimer.current) clearTimeout(rollTimer.current);
+      rollChannel.current?.leave();
+      rollChannel.current = null;
+      if (replayTimer.current) clearTimeout(replayTimer.current);
+      replayTimer.current = null;
     };
-  }, [roomId]);
+  }, [roomId, setRoom, startReplay, myId]);
 
   if (error) return { status: 'error', message: error };
   if (closed) return { status: 'closed' };
   if (!room?.game) return { status: 'loading' };
 
-  const game = room.game;
-  const canAct = currentPlayer(game).userId === myId && !rolling && !saving && game.phase !== 'finished';
+  const liveGame = room.game;
+  const game = replay?.game ?? liveGame;
+  const tumbling = replay !== null;
+  const canAct = currentPlayer(game).userId === myId && !tumbling && !saving && game.phase !== 'finished';
 
   const save = async (next: LudoGame) => {
     setSaving(true);
     try {
       const version = await saveGameState(room.id, room.version, next);
-      if (version !== null) setRoom((current) => (current ? { ...current, game: next, version } : current));
+      if (version !== null) setRoom({ ...room, game: next, version });
       else {
         // Another phone saved first: reload the latest state instead of overwriting it.
         const latest = await fetchRoom(room.id);
@@ -71,17 +126,15 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
     room,
     controller: {
       game,
-      rolling,
-      pendingRoll,
+      rolling: tumbling,
+      pendingRoll: replay?.value ?? null,
       canAct,
       roll: () => {
         if (!canAct || game.phase !== 'roll') return;
         const value = randomDiceValue();
-        setPendingRoll(value);
-        rollTimer.current = setTimeout(() => {
-          setPendingRoll(null);
-          void save(rollDice(game, value));
-        }, ROLL_ANIMATION_MS);
+        startReplay(game, value);
+        rollChannel.current?.send({ gameKey: game.startedAt, actionCount: game.actionCount, value });
+        void save(rollDice(game, value));
       },
       move: (tokenIndex) => {
         if (canAct && game.phase === 'move') void save(moveToken(game, tokenIndex));

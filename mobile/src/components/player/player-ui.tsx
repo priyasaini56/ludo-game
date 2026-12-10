@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, CircleAlert, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, Switch, View } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BottomNav, goToTab, type NavTab } from '@/components/common/bottom-nav';
@@ -12,7 +12,7 @@ import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
-import { formatCount, type Loadable, type PlayerRecord, type PresenceStatus } from '@/services/player-service';
+import { formatCount, formatReward, type Loadable, type PlayerRecord, type PresenceStatus } from '@/services/player-service';
 import { enter, pressScale } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -74,6 +74,66 @@ export function WalletHeader({ record }: { record?: PlayerRecord }) {
         </>
       )}
     </View>
+  );
+}
+
+export interface ClaimedReward {
+  /** What was claimed, e.g. "Day 3 Reward" or an achievement's name. */
+  title: string;
+  coins: number;
+  gems: number;
+}
+
+const REWARD_POPUP_MS = 2200;
+
+/** A small celebration after a reward is claimed; it closes by itself or on a tap. */
+export function RewardPopup({ reward, onClose }: { reward: ClaimedReward | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!reward) return;
+    const timer = setTimeout(onClose, REWARD_POPUP_MS);
+    return () => clearTimeout(timer);
+  }, [reward, onClose]);
+  return (
+    <Modal visible={reward !== null} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" className="flex-1 items-center justify-center bg-shadow px-10">
+        {reward && (
+          <Animated.View
+            entering={enter.pop(0)}
+            accessible
+            accessibilityLabel={`Reward claimed: ${formatReward(reward.coins, reward.gems)}`}
+            className="w-full max-w-72 items-center gap-2 rounded-card border-2 border-gold-light bg-gradient-glass px-5 py-4 shadow-glow-gold">
+            <View pointerEvents="none" className="absolute inset-[3px] rounded-card-inner border border-gold-faint" />
+            <AppText variant="fancy" tone="heading" align="center" raised>
+              Reward Claimed! 🎉
+            </AppText>
+            <AppText variant="caption" tone="soft" align="center" numberOfLines={1}>
+              {reward.title}
+            </AppText>
+            <View className="flex-row items-center justify-center gap-4 pt-1">
+              {reward.coins > 0 && (
+                <View className="items-center gap-0.5">
+                  <RewardArt kind="coins" size={44} />
+                  <AppText variant="h3" tone="gold">
+                    +{formatCount(reward.coins)}
+                  </AppText>
+                </View>
+              )}
+              {reward.gems > 0 && (
+                <View className="items-center gap-0.5">
+                  <RewardArt kind="gems" size={40} />
+                  <AppText variant="h3" tone="gold">
+                    +{reward.gems}
+                  </AppText>
+                </View>
+              )}
+            </View>
+            <AppText variant="micro" tone="muted" align="center">
+              Added to your wallet ✨
+            </AppText>
+          </Animated.View>
+        )}
+      </Pressable>
+    </Modal>
   );
 }
 

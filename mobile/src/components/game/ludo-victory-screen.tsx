@@ -557,7 +557,7 @@ export function LudoVictoryScreen({ game, myColor, match, clock, onExit, onResta
               <PanelTitle>{earnerColor === undefined ? `${winner.name}'s Rewards` : 'Rewards Earned'}</PanelTitle>
               <View className="flex-row gap-2">
                 <RewardTile kind="coins" amount={rewards.coins} label="Coins" index={0} />
-                <RewardTile kind="gems" amount={rewards.gems} label="Diamonds" index={1} />
+                {rewards.gems > 0 && <RewardTile kind="gems" amount={rewards.gems} label={rewards.gems === 1 ? "Diamond" : "Diamonds"} index={1} />}
                 <RewardTile kind="score" amount={rewards.score} label="Score" index={2} />
               </View>
             </Animated.View>
