@@ -119,38 +119,49 @@ export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSetting
   const [gold, text] = useThemeColors(['--color-gold-light', '--color-text']);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
+  const avatar = (
+    <BouncyPressable
+      onPress={onOpenProfile}
+      accessibilityRole="button"
+      accessibilityLabel="Open your profile"
+      className="h-13 w-13 rounded-full bg-gradient-gold-rim p-0.5 shadow-glow-gold">
+      <View className="flex-1 items-center justify-center rounded-full bg-navy">
+        <AppText variant="h2" tone="heading">
+          {initial}
+        </AppText>
+      </View>
+      <View className="absolute bottom-0 left-0 h-3.5 w-3.5 rounded-full border-2 border-night-deep bg-success" />
+    </BouncyPressable>
+  );
+  const identity = (
+    <View className="flex-1 gap-1">
+      <AppText variant="title" numberOfLines={1} raised>
+        {name}
+      </AppText>
+      <ScorePill score={stats.score} />
+    </View>
+  );
+  const icons = (
+    <View className="flex-row items-center">
+      <IconButton icon={Gift} label="Gifts" color={gold} dot onPress={() => onAction('gifts')} />
+      <IconButton icon={Bell} label="Notifications" color={gold} dot onPress={() => onAction('notifications')} />
+      <IconButton icon={Settings} label="Settings" color={text} onPress={onOpenSettings} />
+    </View>
+  );
+  const wallet = (
+    <View className="flex-row gap-1.5">
+      <WalletPill item="coins" value={stats.coins} onPress={() => onAction('coins')} />
+      <WalletPill item="gems" value={stats.gems} onPress={() => onAction('gems')} />
+    </View>
+  );
+
   return (
     <Animated.View entering={enter.fadeUp(0)} className="z-20 flex-row items-start gap-2.5">
-      <BouncyPressable
-        onPress={onOpenProfile}
-        accessibilityRole="button"
-        accessibilityLabel="Open your profile"
-        className="h-13 w-13 rounded-full bg-gradient-gold-rim p-0.5 shadow-glow-gold">
-        <View className="flex-1 items-center justify-center rounded-full bg-navy">
-          <AppText variant="h2" tone="heading">
-            {initial}
-          </AppText>
-        </View>
-        <View className="absolute bottom-0 left-0 h-3.5 w-3.5 rounded-full border-2 border-night-deep bg-success" />
-      </BouncyPressable>
-
-      <View className="flex-1 gap-1">
-        <AppText variant="title" numberOfLines={1} raised>
-          {name}
-        </AppText>
-        <ScorePill score={stats.score} />
-      </View>
-
+      {avatar}
+      {identity}
       <View className="items-end gap-1.5">
-        <View className="flex-row items-center">
-          <IconButton icon={Gift} label="Gifts" color={gold} dot onPress={() => onAction('gifts')} />
-          <IconButton icon={Bell} label="Notifications" color={gold} dot onPress={() => onAction('notifications')} />
-          <IconButton icon={Settings} label="Settings" color={text} onPress={onOpenSettings} />
-        </View>
-        <View className="flex-row gap-1.5">
-          <WalletPill item="coins" value={stats.coins} onPress={() => onAction('coins')} />
-          <WalletPill item="gems" value={stats.gems} onPress={() => onAction('gems')} />
-        </View>
+        {icons}
+        {wallet}
       </View>
     </Animated.View>
   );
@@ -354,7 +365,7 @@ export function WelcomeKitModal({ visible, name, onCollect }: { visible: boolean
             Welcome Kit!
           </AppText>
           <AppText variant="body" tone="soft" align="center">
-            {`Welcome to Ludo Arena, ${name}! 🎉 Here's a little something to get you rolling 🎲`}
+            {`Welcome to LudoQuest, ${name}! 🎉 Here's a little something to get you rolling 🎲`}
           </AppText>
           <View className="w-full flex-row gap-2.5">
             <WelcomeTile kind="coins" amount={formatCount(WELCOME_REWARD.coins)} label="Coins" />

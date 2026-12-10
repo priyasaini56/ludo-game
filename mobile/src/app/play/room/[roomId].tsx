@@ -116,7 +116,7 @@ export default function WaitingRoomScreen() {
 
   const shareInvite = () => {
     if (!room) return;
-    void Share.share({ message: `Join my Ludo Arena room "${room.name}" with code ${room.code}` });
+    void Share.share({ message: `Join my LudoQuest room "${room.name}" with code ${room.code}` });
   };
 
   if (closed) {

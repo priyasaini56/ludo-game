@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { LOGO_ASPECT, LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LOGO_ASPECT, LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { BOARD_STAGE_ASPECT, BoardStage } from '@/components/game/board-stage';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -126,7 +126,7 @@ export function HomeHero({ width, onPlayOnline }: HomeHeroProps) {
         <BoardStage width={width} />
       </View>
       <View className="absolute top-0 self-center">
-        <LudoArenaLogo width={logoWidth} />
+        <LudoQuestLogo width={logoWidth} />
       </View>
       <View className="absolute inset-x-0 bottom-0">
         <PlayOnlinePanel onPress={onPlayOnline} />

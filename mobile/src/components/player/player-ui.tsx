@@ -5,7 +5,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Switch, View } from 'r
 import Animated from 'react-native-reanimated';
 
 import { BottomNav, goToTab, type NavTab } from '@/components/common/bottom-nav';
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { RewardArt } from '@/components/game/ludo-victory-screen';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -65,7 +65,7 @@ export function WalletHeader({ record }: { record?: PlayerRecord }) {
   return (
     <View className="flex-row items-center gap-2">
       <BackButton />
-      <LudoArenaLogo width={92} />
+      <LudoQuestLogo width={92} />
       <View className="flex-1" />
       {record && (
         <>
@@ -157,7 +157,7 @@ export function PlayerPage({ title, children, tab, headerRight, scroll = true, l
         <Animated.View entering={enter.fade()} className="gap-1">
           <View className="flex-row items-start justify-between">
             <BackButton />
-            <LudoArenaLogo width={124} />
+            <LudoQuestLogo width={124} />
             <View className="h-10 w-10 items-center justify-center">{headerRight}</View>
           </View>
           {titleRow}

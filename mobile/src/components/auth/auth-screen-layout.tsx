@@ -5,7 +5,7 @@ import { useWindowDimensions, View, type LayoutChangeEvent } from 'react-native'
 import Animated from 'react-native-reanimated';
 import Svg, { Defs, Path, RadialGradient, Rect, Stop, Ellipse } from 'react-native-svg';
 
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { BOARD_STAGE_ASPECT, BoardStage } from '@/components/game/board-stage';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -118,7 +118,7 @@ export function AuthScreenLayout({ title, subtitle, children, dense = false }: A
       )}
 
       <View className="items-center pt-1">
-        <LudoArenaLogo width={compact || dense ? 160 : 210} />
+        <LudoQuestLogo width={compact || dense ? 160 : 210} />
       </View>
 
       {/* Fills the space between logo and title, with a minimum size so the dice and pawns always show. */}

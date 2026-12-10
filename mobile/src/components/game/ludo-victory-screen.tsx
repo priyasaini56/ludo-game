@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -490,6 +490,109 @@ function PanelTitle({ children }: { children: string }) {
   );
 }
 
+export const LAUREL_TROPHY_WIDTH = 170;
+export const LAUREL_TROPHY_ASPECT = 138 / 170;
+
+function polar(cx: number, cy: number, radius: number, degrees: number): [number, number] {
+  const radians = (degrees * Math.PI) / 180;
+  return [cx + Math.cos(radians) * radius, cy + Math.sin(radians) * radius];
+}
+
+function starPoints(cx: number, cy: number, outer: number, inner: number): string {
+  return Array.from({ length: 10 }, (_, i) => polar(cx, cy, i % 2 === 0 ? outer : inner, -90 + i * 36).join(',')).join(' ');
+}
+
+const LAUREL_CENTER: [number, number] = [85, 66];
+const LAUREL_RADIUS = 60;
+const LAUREL_LEAVES = [118, 136, 154, 172, 190, 208];
+
+/** One laurel branch, curving up the left side of the cup. */
+function Laurel({ fill, stroke }: { fill: string; stroke: string }) {
+  const [cx, cy] = LAUREL_CENTER;
+  const [startX, startY] = polar(cx, cy, LAUREL_RADIUS, 110);
+  const [endX, endY] = polar(cx, cy, LAUREL_RADIUS, 218);
+  return (
+    <G>
+      <Path d={`M${startX} ${startY} A${LAUREL_RADIUS} ${LAUREL_RADIUS} 0 0 1 ${endX} ${endY}`} stroke={stroke} strokeWidth={2.2} fill="none" />
+      {LAUREL_LEAVES.map((angle) => {
+        const [outX, outY] = polar(cx, cy, LAUREL_RADIUS + 6, angle);
+        const [inX, inY] = polar(cx, cy, LAUREL_RADIUS - 6, angle + 6);
+        return (
+          <G key={angle}>
+            <Ellipse cx={outX} cy={outY} rx={9} ry={4} fill={fill} stroke={stroke} strokeWidth={0.8} transform={`rotate(${angle + 60} ${outX} ${outY})`} />
+            <Ellipse cx={inX} cy={inY} rx={8} ry={3.5} fill={fill} stroke={stroke} strokeWidth={0.8} transform={`rotate(${angle + 120} ${inX} ${inY})`} />
+          </G>
+        );
+      })}
+    </G>
+  );
+}
+
+/** A shining gold cup with a star, framed by laurels. */
+export function LaurelTrophy({ width = LAUREL_TROPHY_WIDTH }: { width?: number }) {
+  const [pale, light, gold, dark, deep, white] = useThemeColors([
+    '--color-gold-pale',
+    '--color-gold-light',
+    '--color-gold',
+    '--color-gold-dark',
+    '--color-gold-deep',
+    '--color-white',
+  ]);
+  return (
+    <Svg width={width} height={width * LAUREL_TROPHY_ASPECT} viewBox="0 0 170 138">
+      <Defs>
+        <LinearGradient id="trophy-cup" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={dark} />
+          <Stop offset="0.35" stopColor={light} />
+          <Stop offset="0.55" stopColor={pale} />
+          <Stop offset="1" stopColor={gold} />
+        </LinearGradient>
+        <LinearGradient id="trophy-base" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={gold} />
+          <Stop offset="1" stopColor={deep} />
+        </LinearGradient>
+        <LinearGradient id="trophy-leaf" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="1" stopColor={gold} />
+        </LinearGradient>
+      </Defs>
+      <Laurel fill="url(#trophy-leaf)" stroke={dark} />
+      <G transform="translate(170 0) scale(-1 1)">
+        <Laurel fill="url(#trophy-leaf)" stroke={dark} />
+      </G>
+      <Path d="M57 30 C36 30 36 62 62 66" stroke="url(#trophy-cup)" strokeWidth={6} fill="none" strokeLinecap="round" />
+      <Path d="M113 30 C134 30 134 62 108 66" stroke="url(#trophy-cup)" strokeWidth={6} fill="none" strokeLinecap="round" />
+      <Path d="M55 22 H115 V44 C115 72 100 86 85 88 C70 86 55 72 55 44 Z" fill="url(#trophy-cup)" stroke={dark} strokeWidth={1.5} />
+      <Ellipse cx={85} cy={22} rx={30} ry={4.5} fill={pale} stroke={dark} strokeWidth={1.2} />
+      <Rect x={61} y={28} width={6} height={34} rx={3} fill={white} opacity={0.35} />
+      <Polygon points={starPoints(85, 52, 13, 5.5)} fill={dark} stroke={deep} strokeWidth={0.8} />
+      <Polygon points={starPoints(85, 51, 11, 4.6)} fill={pale} />
+      <Rect x={79} y={86} width={12} height={14} fill="url(#trophy-base)" />
+      <Rect x={64} y={99} width={42} height={8} rx={2} fill="url(#trophy-cup)" stroke={dark} strokeWidth={1} />
+      <Rect x={57} y={106} width={56} height={14} rx={3} fill="url(#trophy-base)" stroke={dark} strokeWidth={1} />
+      <Rect x={62} y={109} width={46} height={2} rx={1} fill={pale} opacity={0.5} />
+    </Svg>
+  );
+}
+
+/** A soft golden glow to sit behind the laurel trophy. */
+export function TrophyGlow({ width, height }: { width: number; height: number }) {
+  const [gold, pale] = useThemeColors(['--color-gold-light', '--color-gold-pale']);
+  const reach = Math.max(width, height) * 0.45;
+  return (
+    <Svg width={width} height={height}>
+      <Defs>
+        <RadialGradient id="trophy-glow" cx={width / 2} cy={height * 0.5} r={reach} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={pale} stopOpacity={0.7} />
+          <Stop offset="0.4" stopColor={gold} stopOpacity={0.25} />
+          <Stop offset="1" stopColor={gold} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={width / 2} cy={height * 0.5} r={reach} fill="url(#trophy-glow)" />
+    </Svg>
+  );
+}
+
 export interface LudoVictoryScreenProps {
   game: LudoGame;
   /** The colour played from this phone; undefined in Pass & Play, where the winner's rewards are shown. */
@@ -525,7 +628,7 @@ export function LudoVictoryScreen({ game, myColor, match, clock, onExit, onResta
         <View pointerEvents="none" className="absolute inset-1 rounded-card-inner border border-gold-faint" />
         <ScrollView contentContainerClassName="items-center gap-2.5 pt-3 pb-4" showsVerticalScrollIndicator={false}>
           <Animated.View entering={enter.fade().delay(SHOW_DELAY_MS)}>
-            <LudoArenaLogo width={118} />
+            <LudoQuestLogo width={118} />
           </Animated.View>
 
           <View className="items-center justify-center" style={{ width: contentWidth, height: stageHeight }}>

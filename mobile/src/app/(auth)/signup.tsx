@@ -42,7 +42,7 @@ export default function SignupScreen() {
   const goToLogin = () => (router.canGoBack() ? router.back() : router.replace('/login'));
 
   return (
-    <AuthScreenLayout title="Create Account" subtitle="Join the Arena and start your Ludo journey" dense>
+    <AuthScreenLayout title="Create Account" subtitle="Join LudoQuest and start your Ludo journey" dense>
       {formError && <FormMessage message={formError} />}
 
       <View className="gap-2.5">
@@ -120,7 +120,7 @@ export default function SignupScreen() {
         size={compact ? 'md' : 'lg'}
         loading={isSubmitting}
         onPress={submit}
-        accessibilityHint="Creates your Ludo Arena account"
+        accessibilityHint="Creates your LudoQuest account"
       />
 
       <OrDivider />

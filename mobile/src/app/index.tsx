@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { GlowingDice, PAWN_LINEUP_ASPECT, PawnLineup } from '@/components/game/board-stage';
 import { AppText } from '@/components/ui/app-text';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -41,7 +41,7 @@ export default function SplashScreen() {
       <View style={{ height: height * LOGO_TOP_SHARE }} />
 
       <View className="items-center">
-        <LudoArenaLogo width={logoWidth} />
+        <LudoQuestLogo width={logoWidth} />
       </View>
 
       <Animated.View entering={enter.fade(2)} className="mt-3 items-center gap-1.5">
@@ -66,13 +66,13 @@ export default function SplashScreen() {
       <Animated.View entering={enter.fade(4)} className="mt-2 gap-2 px-4">
         <View className="flex-row items-center justify-between">
           <AppText variant="caption" tone="soft">
-            Entering the Arena...
+            Starting your Quest...
           </AppText>
           <AppText variant="caption" tone="gold">
             {Math.round(progress * 100)}%
           </AppText>
         </View>
-        <ProgressBar progress={progress} accessibilityLabel="Loading the arena" />
+        <ProgressBar progress={progress} accessibilityLabel="Loading LudoQuest" />
       </Animated.View>
     </Screen>
   );

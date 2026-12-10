@@ -14,7 +14,7 @@ import Animated, {
 
 import Svg, { Ellipse, Path } from 'react-native-svg';
 
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { Dice } from '@/components/game/dice';
 import { LudoBoard } from '@/components/game/ludo-board';
 import { LudoVictoryScreen } from '@/components/game/ludo-victory-screen';
@@ -863,7 +863,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
       <Screen bannerTop={0.04} contentClassName="items-center gap-2.5 px-3 pt-1 pb-3">
         <View className="w-full flex-row items-center justify-between">
           <SquareIconButton icon={LogOut} label="Leave game" onPress={() => setPanel('leave')} />
-          <LudoArenaLogo width={104} />
+          <LudoQuestLogo width={104} />
           <View className="h-11 w-11" />
         </View>
 

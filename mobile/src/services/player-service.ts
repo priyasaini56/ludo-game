@@ -412,19 +412,19 @@ export async function fetchFriends(): Promise<Friend[]> {
   return (data ?? []).map(toFriend).filter((friend): friend is Friend => friend !== null);
 }
 
-export type LeaderboardScope = 'global' | 'friends' | 'week';
+export type LeaderboardScope = 'global' | 'friends' | 'week' | 'month';
 
 export interface LeaderboardEntry {
   userId: string;
   name: string;
-  /** All-time for global and friends, this week's for the weekly board. */
+  /** All-time for global and friends; this week's or this month's for those boards. */
   score: number;
   wins: number;
   coins: number;
 }
 
 const LEADERBOARD_SIZE = 50;
-/** The weekly board adds up rows on the phone, so it reads at most this many of the week's results. */
+/** The weekly and monthly boards add up rows on the phone, so they read at most this many results. */
 const WEEK_ROW_LIMIT = 2000;
 
 /** Highest score first; wins, then coins, break ties. */
@@ -439,11 +439,17 @@ function startOfWeek(now = new Date()): Date {
   return start;
 }
 
-async function fetchWeeklyBoard(): Promise<LeaderboardEntry[]> {
+/** The 1st of this month, 00:00 local time. */
+function startOfMonth(now = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+}
+
+/** Everyone ranked by what they earned since `since`, best first (not cut to the top 50). */
+async function fetchPeriodRanking(since: Date): Promise<LeaderboardEntry[]> {
   const { data, error } = await supabase
     .from('game_results')
     .select('user_id, coins, outcome, score')
-    .gte('played_at', startOfWeek().toISOString())
+    .gte('played_at', since.toISOString())
     .limit(WEEK_ROW_LIMIT);
   if (error) failWith(error);
   const totals = new Map<string, { score: number; wins: number; coins: number }>();
@@ -467,28 +473,63 @@ async function fetchWeeklyBoard(): Promise<LeaderboardEntry[]> {
   return userIds
     .map((userId) => ({ userId, name: nameById.get(userId) ?? 'Player', ...(totals.get(userId) ?? { score: 0, wins: 0, coins: 0 }) }))
     .filter((entry) => entry.score > 0 || entry.wins > 0)
-    .sort(byRank)
-    .slice(0, LEADERBOARD_SIZE);
+    .sort(byRank);
 }
 
-export async function fetchLeaderboard(scope: LeaderboardScope): Promise<LeaderboardEntry[]> {
-  if (scope === 'week') return fetchWeeklyBoard();
+/** Where the signed-in player stands; `rank` is null when they have no score on this board yet. */
+export interface MyStanding {
+  rank: number | null;
+  entry: LeaderboardEntry;
+}
+
+export interface Leaderboard {
+  entries: LeaderboardEntry[];
+  me: MyStanding;
+}
+
+/** All-time board, optionally only some players; the player's own rank is counted even when it is below the top 50. */
+async function fetchAllTimeBoard(record: PlayerRecord, userIds?: string[]): Promise<Leaderboard> {
   let query = supabase.from('player_stats').select(STATS_COLUMNS);
-  if (scope === 'friends') {
-    const user = await requireUser();
-    const friends = await fetchFriends();
-    query = query.in('user_id', [user.id, ...friends.map((friend) => friend.userId)]);
-  }
+  if (userIds) query = query.in('user_id', userIds);
   const { data, error } = await query
     .order('score', { ascending: false })
     .order('wins', { ascending: false })
     .order('coins', { ascending: false })
     .limit(LEADERBOARD_SIZE);
   if (error) failWith(error);
-  return (data ?? [])
+  const entries = (data ?? [])
     .map(toRecord)
-    .filter((record): record is PlayerRecord => record !== null)
+    .filter((found): found is PlayerRecord => found !== null)
     .map(({ userId, name, score, wins, coins }) => ({ userId, name, score, wins, coins }));
+  const mine: LeaderboardEntry = { userId: record.userId, name: record.name, score: record.score, wins: record.wins, coins: record.coins };
+  const index = entries.findIndex((entry) => entry.userId === record.userId);
+  if (index >= 0) return { entries, me: { rank: index + 1, entry: entries[index] } };
+  let ahead = supabase.from('player_stats').select('user_id', { count: 'exact', head: true }).gt('score', record.score);
+  if (userIds) ahead = ahead.in('user_id', userIds);
+  const counted = await ahead;
+  if (counted.error) failWith(counted.error);
+  return { entries, me: { rank: (counted.count ?? 0) + 1, entry: mine } };
+}
+
+async function fetchPeriodBoard(since: Date, record: PlayerRecord): Promise<Leaderboard> {
+  const ranking = await fetchPeriodRanking(since);
+  const index = ranking.findIndex((entry) => entry.userId === record.userId);
+  const me: MyStanding =
+    index >= 0
+      ? { rank: index + 1, entry: ranking[index] }
+      : { rank: null, entry: { userId: record.userId, name: record.name, score: 0, wins: 0, coins: 0 } };
+  return { entries: ranking.slice(0, LEADERBOARD_SIZE), me };
+}
+
+export async function fetchLeaderboard(scope: LeaderboardScope): Promise<Leaderboard> {
+  const record = await fetchMyRecord();
+  if (scope === 'week') return fetchPeriodBoard(startOfWeek(), record);
+  if (scope === 'month') return fetchPeriodBoard(startOfMonth(), record);
+  if (scope === 'friends') {
+    const friends = await fetchFriends();
+    return fetchAllTimeBoard(record, [record.userId, ...friends.map((friend) => friend.userId)]);
+  }
+  return fetchAllTimeBoard(record);
 }
 
 /** Login reward for each day of the 7-day cycle; after day 7 it starts again at day 1. */

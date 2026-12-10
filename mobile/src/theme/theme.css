@@ -209,3 +209,16 @@
 @utility bg-gradient-nav-active {
   @apply bg-linear-to-b from-gold-faint to-transparent;
 }
+
+/* Leaderboard pedestals: silver-blue second, gold first, bronze third. */
+@utility bg-gradient-podium-silver {
+  @apply bg-linear-to-b from-silver-dark via-navy-light to-navy-deep;
+}
+
+@utility bg-gradient-podium-gold {
+  @apply bg-linear-to-b from-gold-light via-gold to-gold-deep;
+}
+
+@utility bg-gradient-podium-bronze {
+  @apply bg-linear-to-b from-bronze via-bronze-dark to-burgundy-dark;
+}
