@@ -4,9 +4,8 @@ import { ActivityIndicator, Alert, useWindowDimensions, View } from 'react-nativ
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
 import { RewardArt, Ribbon, Sparkles, type RewardArtKind } from '@/components/game/ludo-victory-screen';
-import { BackButton, LoadGate, Panel } from '@/components/player/player-ui';
+import { LoadGate, Panel, WalletHeader } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { FormMessage } from '@/components/ui/form-message';
@@ -19,6 +18,7 @@ import {
   fetchMyRecord,
   fetchRewards,
   formatCount,
+  formatReward,
   LOGIN_REWARDS,
   useLoadable,
   type Mission,
@@ -43,39 +43,6 @@ const loadRewards = async (): Promise<RewardsData> => {
   const [overview, record] = await Promise.all([fetchRewards(), fetchMyRecord()]);
   return { overview, record };
 };
-
-function rewardText(coins: number, gems: number): string {
-  const parts = [coins > 0 && `${formatCount(coins)} coins`, gems > 0 && `${gems} ${gems === 1 ? 'diamond' : 'diamonds'}`];
-  return parts.filter(Boolean).join(' + ');
-}
-
-function Header({ record }: { record?: PlayerRecord }) {
-  return (
-    <View className="flex-row items-center gap-2">
-      <BackButton />
-      <LudoArenaLogo width={92} />
-      <View className="flex-1" />
-      {record && (
-        <>
-          <WalletPill kind="coin" value={record.coins} />
-          <WalletPill kind="gems" value={record.gems} />
-        </>
-      )}
-    </View>
-  );
-}
-
-function WalletPill({ kind, value }: { kind: 'coin' | 'gems'; value: number }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${formatCount(value)} ${kind === 'coin' ? 'coins' : 'diamonds'}`}
-      className="h-7 flex-row items-center gap-1 rounded-full border border-gold-line bg-track pr-2.5 pl-0.5">
-      <RewardArt kind={kind} size={22} />
-      <AppText variant="caption">{formatCount(value)}</AppText>
-    </View>
-  );
-}
 
 /** A glossy red gift box with a shining gold ribbon and bow. */
 function GiftArt() {
@@ -217,7 +184,7 @@ function DayTile({ day, state, index }: { day: number; state: DayState; index: n
     <Animated.View
       entering={FadeIn.delay(index * TILE_STAGGER_MS).duration(duration.base)}
       accessible
-      accessibilityLabel={`Day ${day}: ${rewardText(reward.coins, reward.gems)}${state === 'claimed' ? ', claimed' : state === 'today' ? ', ready to claim' : ''}`}
+      accessibilityLabel={`Day ${day}: ${formatReward(reward.coins, reward.gems)}${state === 'claimed' ? ', claimed' : state === 'today' ? ', ready to claim' : ''}`}
       className={cn(
         'min-h-26 items-center justify-between overflow-hidden rounded-input border px-1 pt-2 pb-2.5',
         grand ? 'flex-[2]' : 'flex-1',
@@ -386,7 +353,7 @@ function MissionRow({ mission, busy, last, onClaim }: { mission: Mission; busy: 
             onPress={onClaim}
             disabled={busy}
             accessibilityRole="button"
-            accessibilityLabel={`Claim ${rewardText(mission.coins, mission.gems)} for ${mission.title}`}
+            accessibilityLabel={`Claim ${formatReward(mission.coins, mission.gems)} for ${mission.title}`}
             className={cn('rounded-full border border-gold-pale bg-gradient-gold px-3.5 py-1 shadow-glow-gold', busy && 'opacity-60')}>
             <AppText variant="micro" tone="onGold">
               Claim
@@ -431,7 +398,7 @@ function MissionPanel({ index, icon: Icon, title, note, missions, busy, onClaim 
         ))}
       </View>
       <AppText variant="micro" tone="gold" align="center" className="pt-1 pb-1">
-        Complete all: {rewardText(coins, gems)}
+        Complete all: {formatReward(coins, gems)}
       </AppText>
     </Panel>
   );
@@ -464,11 +431,11 @@ function RewardsBody({ initial }: { initial: RewardsData }) {
 
   const loginReward = LOGIN_REWARDS[overview.login.day - 1];
   const claimMissionReward = (mission: Mission) =>
-    void claim(mission.key, () => claimMission(mission.key), rewardText(mission.coins, mission.gems));
+    void claim(mission.key, () => claimMission(mission.key), formatReward(mission.coins, mission.gems));
 
   return (
     <>
-      <Header record={record} />
+      <WalletHeader record={record} />
 
       <Hero />
       {notice && (
@@ -480,7 +447,7 @@ function RewardsBody({ initial }: { initial: RewardsData }) {
       <ClaimBar
         overview={overview}
         busy={busyKey === 'login'}
-        onClaim={() => void claim('login', claimLoginReward, rewardText(loginReward.coins, loginReward.gems))}
+        onClaim={() => void claim('login', claimLoginReward, formatReward(loginReward.coins, loginReward.gems))}
       />
       <StreakPanel overview={overview} />
       <MissionPanel
@@ -510,7 +477,7 @@ export default function RewardsScreen() {
   const state = useLoadable(loadRewards);
   return (
     <Screen scroll contentClassName="gap-3 px-4 pt-2 pb-8">
-      {state.status !== 'ready' && <Header />}
+      {state.status !== 'ready' && <WalletHeader />}
       <LoadGate state={state}>{(data) => <RewardsBody initial={data} />}</LoadGate>
     </Screen>
   );

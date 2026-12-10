@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, CircleAlert, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Switch, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BottomNav, goToTab, type NavTab } from '@/components/common/bottom-nav';
 import { LudoArenaLogo } from '@/components/common/ludo-arena-logo';
+import { RewardArt } from '@/components/game/ludo-victory-screen';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
-import type { Loadable, PresenceStatus } from '@/services/player-service';
+import { formatCount, type Loadable, type PlayerRecord, type PresenceStatus } from '@/services/player-service';
 import { enter, pressScale } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -44,6 +45,35 @@ export function BackButton() {
       className="h-10 w-10 items-center justify-center rounded-full border border-gold-line bg-glass">
       <ArrowLeft size={20} color={gold} strokeWidth={2.5} />
     </BouncyPressable>
+  );
+}
+
+function WalletPill({ kind, value }: { kind: 'coin' | 'gems'; value: number }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${formatCount(value)} ${kind === 'coin' ? 'coins' : 'diamonds'}`}
+      className="h-7 flex-row items-center gap-1 rounded-full border border-gold-line bg-track pr-2.5 pl-0.5">
+      <RewardArt kind={kind} size={22} />
+      <AppText variant="caption">{formatCount(value)}</AppText>
+    </View>
+  );
+}
+
+/** Back button, logo and the player's coins and diamonds, for the reward screens. */
+export function WalletHeader({ record }: { record?: PlayerRecord }) {
+  return (
+    <View className="flex-row items-center gap-2">
+      <BackButton />
+      <LudoArenaLogo width={92} />
+      <View className="flex-1" />
+      {record && (
+        <>
+          <WalletPill kind="coin" value={record.coins} />
+          <WalletPill kind="gems" value={record.gems} />
+        </>
+      )}
+    </View>
   );
 }
 
@@ -148,38 +178,52 @@ export interface PillOption<T extends string> {
   iconColor?: string;
 }
 
-/** By default the tabs share one recessed track; with `separated` each is its own outlined pill. */
-export function PillTabs<T extends string>({ options, value, onChange, separated = false }: {
+/** By default the tabs share one recessed track; with `separated` each is its own outlined pill; `scrollable` sizes each pill to its label and scrolls sideways when they don't fit. */
+export function PillTabs<T extends string>({ options, value, onChange, separated = false, scrollable = false }: {
   options: readonly PillOption<T>[];
   value: T;
   onChange: (value: T) => void;
   separated?: boolean;
+  scrollable?: boolean;
 }) {
   const [onGold, soft] = useThemeColors(['--color-text-on-gold', '--color-text-soft']);
+  const pills = options.map((option) => {
+    const selected = option.value === value;
+    const Icon = option.icon;
+    return (
+      <BouncyPressable
+        key={option.value}
+        onPress={() => onChange(option.value)}
+        scaleTo={pressScale.subtle}
+        accessibilityRole="tab"
+        accessibilityLabel={option.label}
+        accessibilityState={{ selected }}
+        className={cn(
+          'h-9 flex-row items-center justify-center gap-1 rounded-full',
+          scrollable ? 'px-3.5' : 'flex-1 px-1.5',
+          selected ? 'border border-gold-pale bg-gradient-gold shadow-glow-gold' : (separated || scrollable) && 'border border-gold-line bg-glass',
+        )}>
+        {Icon && <Icon size={14} color={selected ? onGold : (option.iconColor ?? soft)} strokeWidth={2.4} />}
+        <AppText
+          variant={separated || scrollable ? 'caption' : 'label'}
+          tone={selected ? 'onGold' : 'soft'}
+          numberOfLines={1}
+          adjustsFontSizeToFit={!scrollable}>
+          {option.label}
+        </AppText>
+      </BouncyPressable>
+    );
+  });
+  if (scrollable) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerClassName="gap-1.5 py-1">
+        {pills}
+      </ScrollView>
+    );
+  }
   return (
     <View accessibilityRole="tablist" className={cn('flex-row', separated ? 'gap-1.5' : 'gap-1 rounded-full border border-gold-line bg-track p-1')}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        const Icon = option.icon;
-        return (
-          <BouncyPressable
-            key={option.value}
-            onPress={() => onChange(option.value)}
-            scaleTo={pressScale.subtle}
-            accessibilityRole="tab"
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected }}
-            className={cn(
-              'h-9 flex-1 flex-row items-center justify-center gap-1 rounded-full px-1.5',
-              selected ? 'border border-gold-pale bg-gradient-gold shadow-glow-gold' : separated && 'border border-gold-line bg-glass',
-            )}>
-            {Icon && <Icon size={14} color={selected ? onGold : (option.iconColor ?? soft)} strokeWidth={2.4} />}
-            <AppText variant={separated ? 'caption' : 'label'} tone={selected ? 'onGold' : 'soft'} numberOfLines={1} adjustsFontSizeToFit>
-              {option.label}
-            </AppText>
-          </BouncyPressable>
-        );
-      })}
+      {pills}
     </View>
   );
 }

@@ -2,7 +2,7 @@
 import type { PostgrestError, RealtimeChannel } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { rankPlayers, type LudoGame } from '@/game/ludo-rules';
+import { homeCount, rankPlayers, type LudoGame } from '@/game/ludo-rules';
 import { getCachedUser, restoreSession, type User } from '@/services/auth-service';
 import { isRecord, type RoomPlayer } from '@/services/room-service';
 import { supabase } from '@/services/supabase-client';
@@ -48,6 +48,12 @@ export const WELCOME_REWARD = { coins: 500, gems: 1 } as const;
 
 export function formatCount(value: number): string {
   return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** "500 coins + 1 diamond". */
+export function formatReward(coins: number, gems: number): string {
+  const parts = [coins > 0 && `${formatCount(coins)} coins`, gems > 0 && `${gems} ${gems === 1 ? 'diamond' : 'diamonds'}`];
+  return parts.filter(Boolean).join(' + ');
 }
 
 const NETWORK_ERROR = "Can't reach the game server. Check your connection and try again.";
@@ -290,6 +296,18 @@ async function saveMatchResult(game: LudoGame, myColor: string | undefined, matc
   };
   const saved = await supabase.from('player_stats').upsert(toRecordRow(after));
   if (saved.error) failWith(saved.error);
+
+  // Abandoned matches count for nothing; Pass & Play's seat 1 wins or loses by its place.
+  if (outcome === 'left' || !earner) return;
+  await recordAchievementMatch(user.id, {
+    mode: match.mode,
+    won: outcome === 'won' || (outcome === 'played' && earner.rank === 1),
+    sixes: earner.player.sixes ?? 0,
+    tripleSixes: earner.player.tripleSixes ?? 0,
+    captures,
+    tokensHome: homeCount(earner.player),
+    wasCaptured: (earner.player.timesCaptured ?? 0) > 0,
+  });
 }
 
 function logSaveError(error: unknown) {
@@ -615,6 +633,286 @@ export async function claimMission(key: string): Promise<void> {
   if (mission.progress < mission.target) throw new Error('Finish the mission first.');
   const period = isDaily ? dayKey(new Date()) : dayKey(startOfWeek());
   await recordClaim({ reward_key: key, period, coins: mission.coins, gems: mission.gems });
+}
+
+export type AchievementCategory = 'gameplay' | 'streak' | 'special';
+
+type ModeCounts = Record<MatchMode, number>;
+
+/** Lifetime totals from completed matches; they only ever go up, so an unlock can never be lost. */
+interface AchievementCounters {
+  matches: ModeCounts;
+  wins: ModeCounts;
+  sixes: number;
+  tripleSixes: number;
+  captures: number;
+  tokensHome: number;
+  comebackWins: number;
+  winStreak: number;
+  bestWinStreak: number;
+  daysPlayed: number;
+  lastPlayedDay: string | null;
+}
+
+interface AchievementSpec {
+  key: string;
+  category: AchievementCategory;
+  title: string;
+  description: string;
+  target: number;
+  coins: number;
+  gems: number;
+  measure: (counters: AchievementCounters) => number;
+}
+
+const sumModes = (counts: ModeCounts) => counts.pass_and_play + counts.with_ai + counts.with_friends;
+const allWins = (counters: AchievementCounters) => sumModes(counters.wins);
+const allMatches = (counters: AchievementCounters) => sumModes(counters.matches);
+const bestStreak = (counters: AchievementCounters) => counters.bestWinStreak;
+const ALL_ROUNDER_WINS = 5;
+
+function achievement(
+  key: string,
+  category: AchievementCategory,
+  title: string,
+  description: string,
+  target: number,
+  [coins, gems]: [number, number],
+  measure: AchievementSpec['measure'],
+): AchievementSpec {
+  return { key, category, title, description, target, coins, gems, measure };
+}
+
+// "With friends" means human opponents: Pass & Play on one phone or an online room.
+const ACHIEVEMENTS: readonly AchievementSpec[] = [
+  achievement('first-victory', 'gameplay', 'First Victory', 'Win your first match', 1, [500, 0], allWins),
+  achievement('rolling-master', 'gameplay', 'Rolling Master', 'Roll a six 50 times', 50, [200, 0], (c) => c.sixes),
+  achievement('dice-expert', 'gameplay', 'Dice Expert', 'Roll a six 200 times', 200, [400, 1], (c) => c.sixes),
+  achievement('lucky-dice', 'gameplay', 'Lucky Dice', 'Roll three sixes in a row', 1, [150, 0], (c) => c.tripleSixes),
+  achievement('first-capture', 'gameplay', 'First Capture', 'Capture your first opponent token', 1, [100, 0], (c) => c.captures),
+  achievement('token-hunter', 'gameplay', 'Token Hunter', 'Capture 25 opponent tokens', 25, [250, 1], (c) => c.captures),
+  achievement('predator', 'gameplay', 'Predator', 'Capture 100 opponent tokens', 100, [500, 2], (c) => c.captures),
+  achievement('home-runner', 'gameplay', 'Home Runner', 'Get 10 tokens safely home', 10, [250, 1], (c) => c.tokensHome),
+  achievement('safe-master', 'gameplay', 'Safe Master', 'Get 50 tokens safely home', 50, [500, 2], (c) => c.tokensHome),
+  achievement('match-player', 'gameplay', 'Match Player', 'Complete 10 matches', 10, [200, 0], allMatches),
+  achievement('match-veteran', 'gameplay', 'Match Veteran', 'Complete 50 matches', 50, [500, 1], allMatches),
+  achievement('ludo-legend', 'gameplay', 'Ludo Legend', 'Complete 100 matches', 100, [1000, 2], allMatches),
+
+  achievement('winning-start', 'streak', 'Winning Start', 'Win 2 matches in a row', 2, [150, 0], bestStreak),
+  achievement('win-streak-3', 'streak', 'Win Streak III', 'Win 3 matches in a row', 3, [300, 1], bestStreak),
+  achievement('hot-streak', 'streak', 'Hot Streak', 'Win 5 matches in a row', 5, [500, 1], bestStreak),
+  achievement('unstoppable', 'streak', 'Unstoppable', 'Win 7 matches in a row', 7, [750, 2], bestStreak),
+  achievement('dominator', 'streak', 'Dominator', 'Win 10 matches in a row', 10, [1000, 3], bestStreak),
+  achievement('perfect-champion', 'streak', 'Perfect Champion', 'Win 15 matches in a row', 15, [1500, 5], bestStreak),
+
+  achievement('social-player', 'special', 'Social Player', 'Play 10 matches with friends', 10, [200, 0], (c) => c.matches.pass_and_play + c.matches.with_friends),
+  achievement('friendly-champion', 'special', 'Friendly Champion', 'Win 10 matches with friends', 10, [400, 1], (c) => c.wins.pass_and_play + c.wins.with_friends),
+  achievement('home-champion', 'special', 'Home Champion', 'Win 10 Pass & Play matches', 10, [300, 1], (c) => c.wins.pass_and_play),
+  achievement('ai-slayer', 'special', 'AI Slayer', 'Win 10 matches against AI', 10, [400, 1], (c) => c.wins.with_ai),
+  achievement('online-warrior', 'special', 'Online Warrior', 'Win 10 online matches', 10, [500, 2], (c) => c.wins.with_friends),
+  achievement('online-champion', 'special', 'Online Champion', 'Win 50 online matches', 50, [1000, 3], (c) => c.wins.with_friends),
+  achievement('all-rounder', 'special', 'All-Rounder', 'Win 5 matches in each of the 3 modes', ALL_ROUNDER_WINS * 3, [500, 2], (c) =>
+    Object.values(c.wins).reduce((sum, wins) => sum + Math.min(ALL_ROUNDER_WINS, wins), 0),
+  ),
+  achievement('regular-player', 'special', 'Regular Player', 'Play on 3 different days', 3, [150, 0], (c) => c.daysPlayed),
+  achievement('dedicated-player', 'special', 'Dedicated Player', 'Play on 7 different days', 7, [300, 1], (c) => c.daysPlayed),
+  achievement('loyal-player', 'special', 'Loyal Player', 'Play on 30 different days', 30, [750, 2], (c) => c.daysPlayed),
+  achievement('comeback-king', 'special', 'Comeback King', 'Win a match after an opponent captured one of your tokens', 1, [300, 1], (c) => c.comebackWins),
+  achievement('royal-champion', 'special', 'Royal Champion', 'Win 100 online matches', 100, [2000, 5], (c) => c.wins.with_friends),
+];
+
+export const ACHIEVEMENT_COUNT = ACHIEVEMENTS.length;
+
+export interface Achievement extends Omit<AchievementSpec, 'measure'> {
+  /** Capped at the target. */
+  progress: number;
+  claimed: boolean;
+}
+
+interface MatchTally {
+  mode: MatchMode;
+  won: boolean;
+  sixes: number;
+  tripleSixes: number;
+  captures: number;
+  tokensHome: number;
+  wasCaptured: boolean;
+}
+
+function emptyCounters(): AchievementCounters {
+  const zero: ModeCounts = { pass_and_play: 0, with_ai: 0, with_friends: 0 };
+  return {
+    matches: { ...zero },
+    wins: { ...zero },
+    sixes: 0,
+    tripleSixes: 0,
+    captures: 0,
+    tokensHome: 0,
+    comebackWins: 0,
+    winStreak: 0,
+    bestWinStreak: 0,
+    daysPlayed: 0,
+    lastPlayedDay: null,
+  };
+}
+
+/** A completed loss resets the streak; abandoned matches never reach here. */
+function addMatch(counters: AchievementCounters, tally: MatchTally, day: string): AchievementCounters {
+  const winStreak = tally.won ? counters.winStreak + 1 : 0;
+  return {
+    matches: { ...counters.matches, [tally.mode]: counters.matches[tally.mode] + 1 },
+    wins: { ...counters.wins, [tally.mode]: counters.wins[tally.mode] + (tally.won ? 1 : 0) },
+    sixes: counters.sixes + tally.sixes,
+    tripleSixes: counters.tripleSixes + tally.tripleSixes,
+    captures: counters.captures + tally.captures,
+    tokensHome: counters.tokensHome + tally.tokensHome,
+    comebackWins: counters.comebackWins + (tally.won && tally.wasCaptured ? 1 : 0),
+    winStreak,
+    bestWinStreak: Math.max(counters.bestWinStreak, winStreak),
+    daysPlayed: counters.daysPlayed + (counters.lastPlayedDay === day ? 0 : 1),
+    lastPlayedDay: day,
+  };
+}
+
+const PROGRESS_COLUMNS =
+  'matches_pass_and_play, matches_with_ai, matches_with_friends, wins_pass_and_play, wins_with_ai, wins_with_friends, ' +
+  'sixes, triple_sixes, captures, tokens_home, comeback_wins, win_streak, best_win_streak, days_played, last_played_day';
+
+function toCounters(row: unknown): AchievementCounters | null {
+  if (!isRecord(row)) return null;
+  return {
+    matches: { pass_and_play: numberOr(row.matches_pass_and_play), with_ai: numberOr(row.matches_with_ai), with_friends: numberOr(row.matches_with_friends) },
+    wins: { pass_and_play: numberOr(row.wins_pass_and_play), with_ai: numberOr(row.wins_with_ai), with_friends: numberOr(row.wins_with_friends) },
+    sixes: numberOr(row.sixes),
+    tripleSixes: numberOr(row.triple_sixes),
+    captures: numberOr(row.captures),
+    tokensHome: numberOr(row.tokens_home),
+    comebackWins: numberOr(row.comeback_wins),
+    winStreak: numberOr(row.win_streak),
+    bestWinStreak: numberOr(row.best_win_streak),
+    daysPlayed: numberOr(row.days_played),
+    lastPlayedDay: typeof row.last_played_day === 'string' ? row.last_played_day : null,
+  };
+}
+
+function toCountersRow(userId: string, counters: AchievementCounters) {
+  return {
+    user_id: userId,
+    matches_pass_and_play: counters.matches.pass_and_play,
+    matches_with_ai: counters.matches.with_ai,
+    matches_with_friends: counters.matches.with_friends,
+    wins_pass_and_play: counters.wins.pass_and_play,
+    wins_with_ai: counters.wins.with_ai,
+    wins_with_friends: counters.wins.with_friends,
+    sixes: counters.sixes,
+    triple_sixes: counters.tripleSixes,
+    captures: counters.captures,
+    tokens_home: counters.tokensHome,
+    comeback_wins: counters.comebackWins,
+    win_streak: counters.winStreak,
+    best_win_streak: counters.bestWinStreak,
+    days_played: counters.daysPlayed,
+    last_played_day: counters.lastPlayedDay,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+async function readCounters(userId: string): Promise<AchievementCounters | null> {
+  const { data, error } = await supabase.from('achievement_progress').select(PROGRESS_COLUMNS).eq('user_id', userId).maybeSingle();
+  if (error) failWith(error);
+  return toCounters(data);
+}
+
+const HISTORY_SEED_LIMIT = 5000;
+
+/** Players who had games before achievements existed start from their history; dice and comeback stats weren't kept then. */
+async function seedCounters(userId: string): Promise<AchievementCounters> {
+  const { data, error } = await supabase
+    .from('game_results')
+    .select('mode, outcome, place, captures, played_at')
+    .eq('user_id', userId)
+    .neq('outcome', 'left')
+    .order('played_at', { ascending: true })
+    .limit(HISTORY_SEED_LIMIT);
+  if (error) failWith(error);
+  let counters = emptyCounters();
+  for (const row of data ?? []) {
+    if (!isRecord(row) || typeof row.mode !== 'string' || !MATCH_MODES.includes(row.mode) || typeof row.played_at !== 'string') continue;
+    const won = row.outcome === 'won' || (row.outcome === 'played' && row.place === 1);
+    const tally: MatchTally = {
+      mode: row.mode as MatchMode,
+      won,
+      sixes: 0,
+      tripleSixes: 0,
+      captures: numberOr(row.captures),
+      // A winner has every token home; for other places it wasn't saved.
+      tokensHome: won ? 4 : 0,
+      wasCaptured: false,
+    };
+    counters = addMatch(counters, tally, dayKey(new Date(row.played_at)));
+  }
+  return counters;
+}
+
+/** `latest` is a match already in the history: only what history can't tell is added for it. */
+async function createCounters(userId: string, latest?: MatchTally): Promise<AchievementCounters> {
+  const seeded = await seedCounters(userId);
+  const counters: AchievementCounters = latest
+    ? {
+        ...seeded,
+        sixes: seeded.sixes + latest.sixes,
+        tripleSixes: seeded.tripleSixes + latest.tripleSixes,
+        tokensHome: seeded.tokensHome + latest.tokensHome - (latest.won ? 4 : 0),
+        comebackWins: seeded.comebackWins + (latest.won && latest.wasCaptured ? 1 : 0),
+      }
+    : seeded;
+  const { error } = await supabase.from('achievement_progress').insert(toCountersRow(userId, counters));
+  // Another screen created it at the same moment: use that one.
+  if (error?.code === UNIQUE_VIOLATION) return (await readCounters(userId)) ?? counters;
+  if (error) failWith(error);
+  return counters;
+}
+
+/** Runs once per saved match: game_results' unique game_key already stopped duplicates before this point. */
+async function recordAchievementMatch(userId: string, tally: MatchTally): Promise<void> {
+  const before = await readCounters(userId);
+  // A brand-new row is seeded from history, which already includes this match.
+  if (!before) {
+    await createCounters(userId, tally);
+    return;
+  }
+  const saved = await supabase.from('achievement_progress').upsert(toCountersRow(userId, addMatch(before, tally, dayKey(new Date()))));
+  if (saved.error) failWith(saved.error);
+}
+
+const ACHIEVEMENT_PREFIX = 'achievement:';
+/** Achievements can be claimed once ever, so they all share this claim period. */
+const ONCE = 'once';
+
+export async function fetchAchievements(): Promise<Achievement[]> {
+  const user = await requireUser();
+  const [counters, claims] = await Promise.all([
+    readCounters(user.id).then((found) => found ?? createCounters(user.id)),    supabase.from('reward_claims').select('reward_key').eq('user_id', user.id).eq('period', ONCE).like('reward_key', `${ACHIEVEMENT_PREFIX}%`),
+  ]);
+  if (claims.error) failWith(claims.error);
+  const claimed = new Set<string>();
+  for (const row of claims.data ?? []) {
+    if (isRecord(row) && typeof row.reward_key === 'string') claimed.add(row.reward_key.slice(ACHIEVEMENT_PREFIX.length));
+  }
+  return ACHIEVEMENTS.map(({ measure, ...spec }) => ({
+    ...spec,
+    progress: Math.min(spec.target, measure(counters)),
+    claimed: claimed.has(spec.key),
+  }));
+}
+
+/** The claim row's primary key makes a second claim (from any phone) fail before any coins are added. */
+export async function claimAchievement(key: string): Promise<void> {
+  const found = (await fetchAchievements()).find((candidate) => candidate.key === key);
+  if (!found) throw new Error('That achievement no longer exists.');
+  if (found.claimed) throw new Error('You have already claimed this reward.');
+  if (found.progress < found.target) throw new Error('Complete the achievement first.');
+  await recordClaim({ reward_key: `${ACHIEVEMENT_PREFIX}${key}`, period: ONCE, coins: found.coins, gems: found.gems });
 }
 
 export type PresenceStatus = 'online' | 'in_game';

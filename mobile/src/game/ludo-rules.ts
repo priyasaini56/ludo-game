@@ -27,6 +27,10 @@ export interface LudoPlayer {
   tokens: number[];
   /** Opponent tokens this player has sent back to their yard (optional: older saved games lack it). */
   captures?: number;
+  /** Achievement counters for this match (optional: older saved games lack them). */
+  sixes?: number;
+  tripleSixes?: number;
+  timesCaptured?: number;
 }
 
 export type GameEvent =
@@ -135,7 +139,16 @@ export function rollDice(game: LudoGame, value: DiceValue): LudoGame {
   if (game.phase !== 'roll') throw new IllegalActionError('It is not time to roll.');
   const color = currentPlayer(game).color;
   const sixesInRow = value === 6 ? game.sixesInRow + 1 : 0;
-  const rolled: LudoGame = { ...game, lastRoll: { color, value }, actionCount: game.actionCount + 1, event: null };
+  const players = game.players.map((player, index) =>
+    index === game.turn && value === 6
+      ? {
+          ...player,
+          sixes: (player.sixes ?? 0) + 1,
+          tripleSixes: (player.tripleSixes ?? 0) + (sixesInRow === MAX_SIXES_IN_ROW ? 1 : 0),
+        }
+      : player,
+  );
+  const rolled: LudoGame = { ...game, players, lastRoll: { color, value }, actionCount: game.actionCount + 1, event: null };
 
   if (sixesInRow === MAX_SIXES_IN_ROW) {
     return { ...rolled, turn: nextTurn(game), sixesInRow: 0, dice: null, event: { type: 'three-sixes', color } };
@@ -168,7 +181,11 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
       const tokens = player.tokens.map((position, index) => (index === tokenIndex ? target : position));
       players.push({ ...player, tokens, captures: (player.captures ?? 0) + (victim ? 1 : 0) });
     } else if (isHit(player)) {
-      players.push({ ...player, tokens: player.tokens.map((position) => (trackCell(player.color, position) === landingCell ? YARD : position)) });
+      players.push({
+        ...player,
+        tokens: player.tokens.map((position) => (trackCell(player.color, position) === landingCell ? YARD : position)),
+        timesCaptured: (player.timesCaptured ?? 0) + 1,
+      });
     } else {
       players.push(player);
     }

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChartNoAxesColumnIncreasing, Coins, Crown, Gem, Medal, Pencil, Percent, Settings, Swords, Target, Trophy } from 'lucide-react-native';
+import { Award, ChartNoAxesColumnIncreasing, Coins, Crown, Gem, Medal, Pencil, Percent, Settings, Swords, Target, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -67,6 +67,7 @@ function ProfileBody({ record }: { record: PlayerRecord }) {
       <View className="gap-2.5">
         <StatisticsPanel record={record} />
         <Panel index={5}>
+          <MenuRow icon={Award} label="Achievements" onPress={() => router.push('/achievements')} />
           <MenuRow icon={Medal} label="Leaderboard" onPress={() => router.push('/leaderboard')} last />
         </Panel>
         <Panel index={6}>

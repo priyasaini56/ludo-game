@@ -48,13 +48,12 @@ function rejoinRoom(room: Room) {
 }
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard' | 'daily'>, string> = {
+const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard' | 'daily' | 'achievements'>, string> = {
   coins: 'The coin store',
   gems: 'The diamond store',
   gifts: 'Gifts',
   notifications: 'Notifications',
   shop: 'The shop',
-  achievements: 'Achievements',
 };
 
 /** The arena's Play Online button starts a match against the AI. */
@@ -170,6 +169,7 @@ export default function HomeScreen() {
         onSelect={(reward) => {
           if (reward === 'leaderboard') router.push('/leaderboard');
           else if (reward === 'daily') router.push('/rewards');
+          else if (reward === 'achievements') router.push('/achievements');
           else announceComingSoon(reward);
         }}
       />
