@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, Users, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Star, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
@@ -148,10 +148,13 @@ export function FieldLabel({ icon: Icon, label, hint }: { icon: LucideIcon; labe
 }
 
 /** One rounded track split into player counts; the chosen count lights up gold. */
-export function PlayerCountChoice<T extends number>({ counts, value, onChange }: {
+export function PlayerCountChoice<T extends number>({ counts, value, onChange, icon: Icon = Users, unit = 'players' }: {
   counts: readonly T[];
   value: T;
   onChange: (value: T) => void;
+  icon?: LucideIcon;
+  /** Spoken after the number, e.g. "2 players". */
+  unit?: string;
 }) {
   const [ink, soft] = useThemeColors(['--color-text-on-gold', '--color-text-soft']);
   return (
@@ -165,14 +168,14 @@ export function PlayerCountChoice<T extends number>({ counts, value, onChange }:
               onPress={() => onChange(count)}
               scaleTo={pressScale.subtle}
               accessibilityRole="radio"
-              accessibilityLabel={`${count} players`}
+              accessibilityLabel={`${count} ${unit}`}
               accessibilityState={{ selected }}
               className={cn(
                 'h-full flex-1 flex-row items-center justify-center gap-2 overflow-hidden rounded-full',
                 selected && 'border border-gold-pale bg-gradient-gold shadow-glow-gold',
               )}>
               {selected && <View pointerEvents="none" className="absolute inset-x-3 top-0.5 h-2/5 rounded-full bg-gradient-gloss" />}
-              <Users size={18} color={selected ? ink : soft} fill={selected ? ink : soft} strokeWidth={2} />
+              <Icon size={18} color={selected ? ink : soft} fill={selected ? ink : soft} fillOpacity={Icon === Users ? 1 : 0.25} strokeWidth={2} />
               <AppText variant="h3" tone={selected ? 'onGold' : 'default'}>
                 {count}
               </AppText>
@@ -196,17 +199,21 @@ const TOKEN_TILE: Record<PlayerColor, { ring: string; pill: string; glow: string
  * Four colour tiles: a big pawn, its colour name below and, once picked, a "Player N" tab and a tick.
  * Pass `colors` in turn order (PLAYER_COLORS): the game seats players in that order whatever order
  * they were picked in, so a tile's player number is its place among the picked tiles.
+ * With `showSeats` off there are no tabs, for picking just your own colour.
  */
-export function TokenTiles({ colors, selected, onToggle }: {
+export function TokenTiles({ colors, selected, onToggle, showSeats = true, compact = false }: {
   colors: readonly PlayerColor[];
   selected: readonly PlayerColor[];
   onToggle: (color: PlayerColor) => void;
+  showSeats?: boolean;
+  /** Shorter tiles, for screens with more to fit. */
+  compact?: boolean;
 }) {
   const shades = usePlayerShades();
   const [tick, night] = useThemeColors(['--color-white', '--color-night-deep']);
   const seated = colors.filter((color) => selected.includes(color));
   return (
-    <View className="flex-row gap-2 pt-2">
+    <View className={cn('flex-row gap-2', showSeats && 'pt-2')}>
       {colors.map((color) => {
         const seat = seated.indexOf(color);
         const picked = seat >= 0;
@@ -218,16 +225,17 @@ export function TokenTiles({ colors, selected, onToggle }: {
             onPress={() => onToggle(color)}
             scaleTo={pressScale.subtle}
             accessibilityRole="checkbox"
-            accessibilityLabel={picked ? `${name}, player ${seat + 1}` : name}
+            accessibilityLabel={picked && showSeats ? `${name}, player ${seat + 1}` : name}
             accessibilityState={{ checked: picked }}
             className="flex-1">
             <View
               className={cn(
-                'h-24 items-center justify-end overflow-hidden rounded-input border-2 pb-1.5',
-                picked ? look.ring : 'border-gold-line',
+                'items-center justify-end overflow-hidden rounded-input border-2 pb-1.5',
+                compact ? 'h-20' : 'h-24',
+                picked ? cn(look.ring, !showSeats && 'shadow-glow-gold') : 'border-gold-line',
               )}>
               {/* Bright colour glowing out from behind the pawn, deepening to the edges. */}
-              <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute' }}>
+              <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
                 <Defs>
                   <RadialGradient id={`tile-${color}`} cx="50%" cy="40%" r="70%">
                     <Stop offset="0" stopColor={shades[color][1]} />
@@ -239,8 +247,8 @@ export function TokenTiles({ colors, selected, onToggle }: {
                 {!picked && <Rect width="100%" height="100%" fill={night} opacity={0.35} />}
               </Svg>
               <View pointerEvents="none" className="absolute inset-x-0 top-0 h-2/5 bg-gradient-gloss opacity-25" />
-              <View className="flex-1 items-center justify-center pt-3">
-                <GlossyPawn color={color} size={46} />
+              <View className={cn('flex-1 items-center justify-center', compact ? 'pt-1.5' : 'pt-3')}>
+                <GlossyPawn color={color} size={compact ? 40 : 46} />
               </View>
               <View className={cn('w-[86%] items-center rounded-full border py-0.5', look.pill)}>
                 <AppText variant="micro" tone={color === 'yellow' ? 'onGold' : 'default'} numberOfLines={1}>
@@ -248,17 +256,97 @@ export function TokenTiles({ colors, selected, onToggle }: {
                 </AppText>
               </View>
             </View>
+            {picked && showSeats && (
+              <View className="absolute -top-2 self-center rounded-full border border-gold-pale bg-gradient-gold px-2">
+                <AppText variant="micro" tone="onGold" numberOfLines={1}>
+                  Player {seat + 1}
+                </AppText>
+              </View>
+            )}
             {picked && (
-              <>
-                <View className="absolute -top-2 self-center rounded-full border border-gold-pale bg-gradient-gold px-2">
-                  <AppText variant="micro" tone="onGold" numberOfLines={1}>
-                    Player {seat + 1}
-                  </AppText>
-                </View>
-                <View className={cn('absolute top-2 right-1.5 h-5 w-5 items-center justify-center rounded-full border border-white', look.glow)}>
-                  <Check size={12} color={tick} strokeWidth={3.5} />
-                </View>
-              </>
+              <View className={cn('absolute top-1.5 right-1.5 h-5 w-5 items-center justify-center rounded-full border border-white', look.glow)}>
+                <Check size={12} color={tick} strokeWidth={3.5} />
+              </View>
+            )}
+          </BouncyPressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export interface DifficultyOption<T extends string> {
+  value: T;
+  label: string;
+  stars: number;
+  /** Tile colour: green for easy, gold for medium, red for hard. */
+  tone: 'green' | 'gold' | 'red';
+}
+
+const DIFFICULTY_TILE = {
+  green: { stops: ['--color-player-green', '--color-player-green-dark'], rim: 'border-player-green' },
+  gold: { stops: ['--color-gold-dark', '--color-gold-deep'], rim: 'border-gold-dark' },
+  red: { stops: ['--color-player-red', '--color-player-red-dark'], rim: 'border-player-red' },
+} as const;
+
+/** Three coloured tiles with 1–3 stars; the chosen one gets a gold rim and a tick. */
+export function DifficultyChoice<T extends string>({ options, value, onChange }: {
+  options: readonly DifficultyOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const [greenBase, greenDark, goldBase, goldDeep, redBase, redDark, star, night, ink] = useThemeColors([
+    ...DIFFICULTY_TILE.green.stops,
+    ...DIFFICULTY_TILE.gold.stops,
+    ...DIFFICULTY_TILE.red.stops,
+    '--color-gold-light',
+    '--color-night-deep',
+    '--color-text-on-gold',
+  ]);
+  const faces = { green: [greenBase, greenDark], gold: [goldBase, goldDeep], red: [redBase, redDark] } as const;
+  return (
+    <View accessibilityRole="radiogroup" className="flex-row gap-2">
+      {options.map((option) => {
+        const selected = option.value === value;
+        const [base, deep] = faces[option.tone];
+        return (
+          <BouncyPressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            scaleTo={pressScale.subtle}
+            accessibilityRole="radio"
+            accessibilityLabel={`${option.label}, ${option.stars} star${option.stars === 1 ? '' : 's'}`}
+            accessibilityState={{ selected }}
+            className="flex-1">
+            <View
+              className={cn(
+                'h-14 items-center justify-center gap-0.5 overflow-hidden rounded-input border-2',
+                selected ? 'border-gold-light shadow-glow-gold' : DIFFICULTY_TILE[option.tone].rim,
+              )}>
+              <Svg pointerEvents="none" width="100%" height="100%" style={StyleSheet.absoluteFill}>
+                <Defs>
+                  <RadialGradient id={`difficulty-${option.value}`} cx="50%" cy="35%" r="75%">
+                    <Stop offset="0" stopColor={base} />
+                    <Stop offset="1" stopColor={deep} />
+                  </RadialGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill={`url(#difficulty-${option.value})`} />
+                {!selected && <Rect width="100%" height="100%" fill={night} opacity={0.25} />}
+              </Svg>
+              <View pointerEvents="none" className="absolute inset-x-0 top-0 h-2/5 bg-gradient-gloss opacity-20" />
+              <View className="flex-row gap-0.5">
+                {Array.from({ length: option.stars }, (_, i) => (
+                  <Star key={i} size={13} color={star} fill={star} strokeWidth={1.5} />
+                ))}
+              </View>
+              <AppText variant="label" tone="default" numberOfLines={1}>
+                {option.label}
+              </AppText>
+            </View>
+            {selected && (
+              <View className="absolute -top-1.5 -right-1.5 h-5 w-5 items-center justify-center rounded-full border border-gold-pale bg-gradient-gold">
+                <Check size={12} color={ink} strokeWidth={3.5} />
+              </View>
             )}
           </BouncyPressable>
         );
@@ -764,6 +852,114 @@ export function RoomGateArt({ size = 112 }: { size?: number }) {
       <Path d="M24 40 L60 8 L96 40" stroke={pale} strokeWidth={1} fill="none" opacity={0.8} />
       <Polygon points="60,0 64,6 60,12 56,6" fill="url(#gate-gold)" stroke={deep} strokeWidth={0.8} />
     </Svg>
+  );
+}
+
+const MASCOT_WIDTH = 200;
+const MASCOT_HEIGHT = 124;
+
+/** The AI mascot: a glossy white robot with a glowing visor face, a die either side, in a gold burst. */
+export function RobotMascotArt({ width = 190 }: { width?: number }) {
+  const [white, silverLight, silver, silverDark, navy, navyDeep, glowLight, glow, pale, light, gold, dark] = useThemeColors([
+    '--color-white',
+    '--color-silver-light',
+    '--color-silver',
+    '--color-silver-dark',
+    '--color-navy',
+    '--color-navy-deep',
+    '--color-robot-glow-light',
+    '--color-robot-glow',
+    '--color-gold-pale',
+    '--color-gold-light',
+    '--color-gold',
+    '--color-gold-dark',
+  ]);
+  const scale = width / MASCOT_WIDTH;
+  const height = MASCOT_HEIGHT * scale;
+  const beams = [-70, -48, -26, -8, 8, 26, 48, 70];
+  const dice = Math.round(40 * scale);
+  return (
+    <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={width} height={height} viewBox={`0 0 ${MASCOT_WIDTH} ${MASCOT_HEIGHT}`}>
+        <Defs>
+          <RadialGradient id="mascot-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={white} stopOpacity={1} />
+            <Stop offset="0.25" stopColor={pale} stopOpacity={0.9} />
+            <Stop offset="0.55" stopColor={light} stopOpacity={0.4} />
+            <Stop offset="1" stopColor={gold} stopOpacity={0} />
+          </RadialGradient>
+          <LinearGradient id="mascot-beam" x1="0" y1="1" x2="0" y2="0">
+            <Stop offset="0" stopColor={pale} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={pale} stopOpacity={0} />
+          </LinearGradient>
+          <LinearGradient id="mascot-shell" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={white} />
+            <Stop offset="0.65" stopColor={silverLight} />
+            <Stop offset="1" stopColor={silver} />
+          </LinearGradient>
+          <LinearGradient id="mascot-gold" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={pale} />
+            <Stop offset="0.5" stopColor={gold} />
+            <Stop offset="1" stopColor={dark} />
+          </LinearGradient>
+          <LinearGradient id="mascot-visor" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={navy} />
+            <Stop offset="1" stopColor={navyDeep} />
+          </LinearGradient>
+          <RadialGradient id="mascot-eye" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={glowLight} />
+            <Stop offset="0.55" stopColor={glow} />
+            <Stop offset="1" stopColor={glow} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+
+        {beams.map((angle) => (
+          <Polygon key={angle} points="94,70 106,70 118,-30 82,-30" fill="url(#mascot-beam)" transform={`rotate(${angle} 100 70)`} />
+        ))}
+        <Ellipse cx={100} cy={66} rx={100} ry={60} fill="url(#mascot-glow)" />
+
+        {/* Body and arms, mostly hidden behind the ribbon. */}
+        <Rect x={58} y={92} width={22} height={30} rx={11} fill="url(#mascot-shell)" stroke={silver} strokeWidth={1} />
+        <Rect x={120} y={92} width={22} height={30} rx={11} fill="url(#mascot-shell)" stroke={silver} strokeWidth={1} />
+        <Circle cx={69} cy={94} r={5} fill="url(#mascot-gold)" />
+        <Circle cx={131} cy={94} r={5} fill="url(#mascot-gold)" />
+        <Rect x={72} y={86} width={56} height={40} rx={14} fill="url(#mascot-shell)" stroke={silver} strokeWidth={1} />
+        <Rect x={84} y={96} width={32} height={20} rx={5} fill="url(#mascot-visor)" stroke={silverDark} strokeWidth={1} />
+        <SvgText x={100} y={111} fontWeight="900" fontSize={13} fill={glow} textAnchor="middle">
+          AI
+        </SvgText>
+        <Rect x={90} y={80} width={20} height={8} rx={3} fill={silver} />
+
+        {/* Antenna and ear pods. */}
+        <Path d="M92 14 Q100 6 108 14 Z" fill="url(#mascot-gold)" />
+        <Rect x={98} y={2} width={4} height={10} rx={2} fill="url(#mascot-gold)" />
+        <Circle cx={100} cy={3} r={3.5} fill={pale} stroke={dark} strokeWidth={0.8} />
+        <Rect x={46} y={36} width={14} height={30} rx={7} fill="url(#mascot-gold)" stroke={dark} strokeWidth={1} />
+        <Rect x={140} y={36} width={14} height={30} rx={7} fill="url(#mascot-gold)" stroke={dark} strokeWidth={1} />
+        <Rect x={49} y={40} width={3} height={18} rx={1.5} fill={white} opacity={0.7} />
+        <Rect x={143} y={40} width={3} height={18} rx={1.5} fill={white} opacity={0.7} />
+
+        {/* Head, visor and face. */}
+        <Rect x={56} y={12} width={88} height={70} rx={28} fill="url(#mascot-shell)" stroke={silver} strokeWidth={1.2} />
+        <Path d="M70 20 Q100 10 130 20" stroke={white} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.95} />
+        <Rect x={65} y={25} width={70} height={44} rx={18} fill="url(#mascot-visor)" stroke={silverDark} strokeWidth={1.4} />
+        <Path d="M72 30 Q90 26 104 28" stroke={white} strokeWidth={2} fill="none" strokeLinecap="round" opacity={0.18} />
+        <Circle cx={86} cy={45} r={11} fill="url(#mascot-eye)" opacity={0.6} />
+        <Circle cx={114} cy={45} r={11} fill="url(#mascot-eye)" opacity={0.6} />
+        <Circle cx={86} cy={45} r={6.5} fill={glow} />
+        <Circle cx={114} cy={45} r={6.5} fill={glow} />
+        <Circle cx={84} cy={43} r={2.4} fill={glowLight} />
+        <Circle cx={112} cy={43} r={2.4} fill={glowLight} />
+        <Path d="M92 57 Q100 63 108 57" stroke={glow} strokeWidth={3} fill="none" strokeLinecap="round" />
+      </Svg>
+
+      <View className="absolute -rotate-12" style={{ left: 14 * scale, bottom: 14 }}>
+        <Dice value={5} size={dice} />
+      </View>
+      <View className="absolute rotate-12" style={{ right: 14 * scale, bottom: 14 }}>
+        <Dice value={6} size={dice} />
+      </View>
+    </View>
   );
 }
 

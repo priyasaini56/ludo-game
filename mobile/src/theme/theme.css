@@ -44,6 +44,9 @@
   --color-royal-light: #c08bff;
   --color-royal: #7a3fd1;
   --color-royal-dark: #34135f;
+  /* The AI robot's glowing eyes and chest badge. */
+  --color-robot-glow-light: #b6f3ff;
+  --color-robot-glow: #2fc8ff;
 
   --color-mode-blue: #3d7dff;
   --color-mode-blue-face: #10275a;
