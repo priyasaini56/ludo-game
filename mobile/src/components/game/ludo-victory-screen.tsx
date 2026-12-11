@@ -266,7 +266,7 @@ function TrophyArt({ size }: { size: number }) {
 export function Ribbon({ title, width, variant = 'fancyHero', delayMs = SHOW_DELAY_MS + 250, calm = false }: {
   title: string;
   width: number;
-  variant?: 'fancyHero' | 'fancyTitle';
+  variant?: 'fancyHero' | 'fancyTitle' | 'fancy';
   delayMs?: number;
   /** Fades in instead of springing in. */
   calm?: boolean;

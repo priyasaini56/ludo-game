@@ -222,3 +222,16 @@
 @utility bg-gradient-podium-bronze {
   @apply bg-linear-to-b from-bronze via-bronze-dark to-burgundy-dark;
 }
+
+/* Game Modes cards: blue for classic online, purple for pass & play, green for AI. */
+@utility bg-gradient-mode-classic {
+  @apply bg-linear-to-br from-player-blue via-mode-blue-face to-navy-deep;
+}
+
+@utility bg-gradient-mode-pass {
+  @apply bg-linear-to-br from-royal via-royal-dark to-night-deep;
+}
+
+@utility bg-gradient-mode-ai {
+  @apply bg-linear-to-br from-success-face via-success-deep to-night-deep;
+}

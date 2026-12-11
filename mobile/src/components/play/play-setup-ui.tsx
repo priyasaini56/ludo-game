@@ -3,13 +3,15 @@ import { ArrowLeft, Check, ChevronRight, type LucideIcon } from 'lucide-react-na
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
+import { Dice } from '@/components/game/dice';
 import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Card } from '@/components/ui/card';
 import { Screen } from '@/components/ui/screen';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
 import { enter, pressScale } from '@/theme/motion';
 import type { PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -188,5 +190,338 @@ export function ModeCard({ icon: Icon, title, subtitle, onPress, highlighted = f
         <ChevronRight size={17} color={arrow} strokeWidth={3} />
       </View>
     </BouncyPressable>
+  );
+}
+
+export interface ModePillProps {
+  label: string;
+  icon: LucideIcon;
+  onPress: () => void;
+  /** Dark with a gold rim instead of solid gold. */
+  outline?: boolean;
+  /** Trailing arrow; drop it where the pill is narrow. */
+  chevron?: boolean;
+}
+
+/** The rounded gold call-to-action on a Game Modes card. */
+export function ModePill({ label, icon: Icon, onPress, outline = false, chevron = true }: ModePillProps) {
+  const [ink, gold] = useThemeColors(['--color-text-on-gold', '--color-gold-light']);
+  const color = outline ? gold : ink;
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      scaleTo={pressScale.subtle}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className={cn(
+        'h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-full border px-2.5',
+        outline ? 'border-gold-light bg-night-deep' : 'border-gold-pale bg-gradient-gold shadow-glow-gold',
+      )}>
+      {!outline && <View pointerEvents="none" className="absolute inset-x-3 top-0.5 h-2/5 rounded-full bg-gradient-gloss" />}
+      <Icon size={15} color={color} strokeWidth={2.4} />
+      <AppText variant="title" tone={outline ? 'default' : 'onGold'} numberOfLines={1} adjustsFontSizeToFit className="shrink">
+        {label}
+      </AppText>
+      {chevron && <ChevronRight size={15} color={color} strokeWidth={3} />}
+    </BouncyPressable>
+  );
+}
+
+export interface GameModePanelProps {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  /** Faint emblem in the top-right corner. */
+  watermark: LucideIcon;
+  face: string;
+  art: ReactNode;
+  actions: ReactNode;
+  index: number;
+}
+
+/** A big colourful Game Modes card: artwork on the left, title, blurb and buttons on the right. */
+export function GameModePanel({ title, description, icon: Icon, watermark: Watermark, face, art, actions, index }: GameModePanelProps) {
+  const [gold, white] = useThemeColors(['--color-gold-light', '--color-white']);
+  return (
+    <Animated.View
+      entering={enter.fadeUp(index + 1)}
+      className={cn('min-h-40 flex-row overflow-hidden rounded-card border-2 border-gold-light shadow-glow-gold', face)}>
+      <View pointerEvents="none" className="absolute inset-[3px] rounded-card-inner border border-gold-faint" />
+      <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/3 bg-gradient-gloss opacity-25" />
+      <View pointerEvents="none" className="absolute top-2 right-2 opacity-15">
+        <Watermark size={50} color={white} strokeWidth={1.6} />
+      </View>
+      <View className="w-[38%] items-center justify-center" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {art}
+      </View>
+      <View className="my-4 w-px bg-gold-line" />
+      <View className="flex-1 justify-center gap-1.5 py-3 pr-3 pl-3">
+        <View className="flex-row items-center gap-1.5">
+          <Icon size={22} color={gold} fill={gold} fillOpacity={0.25} strokeWidth={2.2} />
+          <AppText variant="h3" tone="heading" numberOfLines={1} adjustsFontSizeToFit raised className="shrink">
+            {title}
+          </AppText>
+        </View>
+        <AppText variant="caption" tone="default">
+          {description}
+        </AppText>
+        <View className="mt-1 flex-row gap-2">{actions}</View>
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Isometric board: (u, v) across the square map onto a diamond seen from above. */
+const BOARD_TOP = [60, 24] as const;
+const BOARD_U = [50, 27] as const;
+const BOARD_V = [-50, 27] as const;
+const BOARD_DEPTH = 7;
+
+function iso(u: number, v: number): [number, number] {
+  return [BOARD_TOP[0] + u * BOARD_U[0] + v * BOARD_V[0], BOARD_TOP[1] + u * BOARD_U[1] + v * BOARD_V[1]];
+}
+
+function isoQuad(u0: number, v0: number, u1: number, v1: number): string {
+  return [iso(u0, v0), iso(u1, v0), iso(u1, v1), iso(u0, v1)].map(([x, y]) => `${x},${y}`).join(' ');
+}
+
+function SvgPawn({ at, fill, edge, scale = 1 }: { at: [number, number]; fill: string; edge: string; scale?: number }) {
+  return (
+    <G transform={`translate(${at[0]} ${at[1]}) scale(${scale})`}>
+      <Ellipse cx={0} cy={0} rx={7} ry={3} fill={edge} />
+      <Path d="M-6 -1 Q-5 -12 -2.5 -14 H2.5 Q5 -12 6 -1 Z" fill={fill} stroke={edge} strokeWidth={0.8} />
+      <Circle cx={0} cy={-17} r={5} fill={fill} stroke={edge} strokeWidth={0.8} />
+      <Circle cx={-1.6} cy={-18.6} r={1.6} fill="#ffffff" opacity={0.7} />
+    </G>
+  );
+}
+
+/** A 3D Ludo board with a pawn in every yard and a pair of dice in front. */
+export function ClassicModeArt() {
+  const shades = usePlayerShades();
+  const [white, side, sideDark, trim] = useThemeColors(['--color-white', '--color-silver', '--color-silver-dark', '--color-gold-dark']);
+  const left = iso(0, 1);
+  const bottom = iso(1, 1);
+  const right = iso(1, 0);
+  const center = iso(0.5, 0.5);
+  const yards = [
+    { u: 0, v: 0, color: 'red' },
+    { u: 0.6, v: 0, color: 'green' },
+    { u: 0.6, v: 0.6, color: 'yellow' },
+    { u: 0, v: 0.6, color: 'blue' },
+  ] as const;
+  const triangle = (from: [number, number], to: [number, number]) => `${iso(...from)} ${iso(...to)} ${center}`;
+  return (
+    <View className="h-32 w-32 items-center justify-center">
+      <Svg width={120} height={120} viewBox="0 0 120 120">
+        <Polygon points={`${left} ${bottom} ${bottom[0]},${bottom[1] + BOARD_DEPTH} ${left[0]},${left[1] + BOARD_DEPTH}`} fill={side} />
+        <Polygon points={`${bottom} ${right} ${right[0]},${right[1] + BOARD_DEPTH} ${bottom[0]},${bottom[1] + BOARD_DEPTH}`} fill={sideDark} />
+        <Polygon points={isoQuad(0, 0, 1, 1)} fill={white} stroke={trim} strokeWidth={1.2} />
+        {yards.map(({ u, v, color }) => (
+          <G key={color}>
+            <Polygon points={isoQuad(u, v, u + 0.4, v + 0.4)} fill={shades[color][1]} />
+            <Polygon points={isoQuad(u + 0.08, v + 0.08, u + 0.32, v + 0.32)} fill={white} />
+          </G>
+        ))}
+        <Polygon points={triangle([0.4, 0.4], [0.6, 0.4])} fill={shades.green[1]} />
+        <Polygon points={triangle([0.6, 0.4], [0.6, 0.6])} fill={shades.yellow[1]} />
+        <Polygon points={triangle([0.6, 0.6], [0.4, 0.6])} fill={shades.blue[1]} />
+        <Polygon points={triangle([0.4, 0.6], [0.4, 0.4])} fill={shades.red[1]} />
+        <SvgPawn at={iso(0.2, 0.2)} fill={shades.red[1]} edge={shades.red[2]} />
+        <SvgPawn at={iso(0.8, 0.2)} fill={shades.green[1]} edge={shades.green[2]} />
+        <SvgPawn at={iso(0.2, 0.8)} fill={shades.blue[1]} edge={shades.blue[2]} scale={1.1} />
+        <SvgPawn at={iso(0.8, 0.8)} fill={shades.yellow[1]} edge={shades.yellow[2]} scale={1.1} />
+      </Svg>
+      <View className="absolute bottom-0 left-3 -rotate-12">
+        <Dice value={3} size={24} />
+      </View>
+      <View className="absolute right-3 bottom-1 rotate-12">
+        <Dice value={5} size={22} />
+      </View>
+    </View>
+  );
+}
+
+function SvgPhone({ x, y, rotate, screen }: { x: number; y: number; rotate: number; screen: string }) {
+  const [white, frame, notch, deep] = useThemeColors(['--color-white', '--color-silver', '--color-silver-dark', '--color-navy-deep']);
+  return (
+    <G transform={`translate(${x} ${y}) rotate(${rotate})`}>
+      <Rect x={-19} y={-34} width={38} height={68} rx={8} fill={deep} stroke={frame} strokeWidth={2} />
+      <Rect x={-15} y={-28} width={30} height={56} rx={4} fill={`url(#${screen})`} />
+      <Rect x={-5} y={-31.5} width={10} height={2} rx={1} fill={notch} />
+      <Circle cx={0} cy={-6} r={6} fill={white} />
+      <Path d="M-10 12 Q-10 2 0 2 Q10 2 10 12 Z" fill={white} />
+      <Path d="M-15 -28 L15 -28 L-15 4 Z" fill={white} opacity={0.12} />
+    </G>
+  );
+}
+
+/** Two glossy phones handing the turn across with a gold arrow, and a die. */
+export function PassModeArt() {
+  const [blueLight, blue, royalLight, royal, gold, goldDark] = useThemeColors([
+    '--color-player-blue-light',
+    '--color-player-blue',
+    '--color-royal-light',
+    '--color-royal',
+    '--color-gold-light',
+    '--color-gold-dark',
+  ]);
+  return (
+    <View className="h-32 w-32 items-center justify-center">
+      <Svg width={120} height={120} viewBox="0 0 120 120">
+        <Defs>
+          <LinearGradient id="phone-blue" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={blueLight} />
+            <Stop offset="1" stopColor={blue} />
+          </LinearGradient>
+          <LinearGradient id="phone-royal" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={royalLight} />
+            <Stop offset="1" stopColor={royal} />
+          </LinearGradient>
+        </Defs>
+        <SvgPhone x={32} y={66} rotate={-10} screen="phone-blue" />
+        <SvgPhone x={88} y={58} rotate={10} screen="phone-royal" />
+        <Path d="M38 24 Q60 4 82 20" stroke={goldDark} strokeWidth={7} fill="none" strokeLinecap="round" />
+        <Path d="M38 24 Q60 4 82 20" stroke={gold} strokeWidth={4.5} fill="none" strokeLinecap="round" />
+        <Polygon points="83.5,13.6 89,25 76.5,24.4" fill={gold} stroke={goldDark} strokeWidth={1.2} strokeLinejoin="round" />
+      </Svg>
+      <View className="absolute bottom-0 left-11">
+        <Dice value={6} size={26} />
+      </View>
+    </View>
+  );
+}
+
+/** A polished white robot with a glowing visor, holding an AI chip, beside a die. */
+export function AiModeArt() {
+  const [white, silverLight, silver, silverDark, navy, navyDeep, glow, gold, goldLight] = useThemeColors([
+    '--color-white',
+    '--color-silver-light',
+    '--color-silver',
+    '--color-silver-dark',
+    '--color-navy',
+    '--color-navy-deep',
+    '--color-player-blue-light',
+    '--color-gold',
+    '--color-gold-light',
+  ]);
+  return (
+    <View className="h-32 w-32 items-center justify-center">
+      <Svg width={112} height={112} viewBox="0 0 120 120">
+        <Defs>
+          <LinearGradient id="robot-shell" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={white} />
+            <Stop offset="0.6" stopColor={silverLight} />
+            <Stop offset="1" stopColor={silver} />
+          </LinearGradient>
+          <LinearGradient id="robot-visor" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={navy} />
+            <Stop offset="1" stopColor={navyDeep} />
+          </LinearGradient>
+          <RadialGradient id="robot-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={glow} stopOpacity={0.9} />
+            <Stop offset="1" stopColor={glow} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={60} cy={58} rx={56} ry={50} fill="url(#robot-glow)" opacity={0.45} />
+        <Path d="M32 104 Q32 84 60 84 Q88 84 88 104 V118 H32 Z" fill="url(#robot-shell)" stroke={silverDark} strokeWidth={1.5} />
+        <Rect x={44} y={94} width={32} height={20} rx={5} fill="url(#robot-visor)" stroke={gold} strokeWidth={1.6} />
+        <SvgText x={60} y={109} fontWeight="900" fontSize={13} fill={goldLight} textAnchor="middle">
+          AI
+        </SvgText>
+        <Rect x={52} y={78} width={16} height={8} rx={3} fill={silverDark} />
+        <Rect x={10} y={40} width={14} height={26} rx={6} fill="url(#robot-shell)" stroke={silverDark} strokeWidth={1.5} />
+        <Rect x={96} y={40} width={14} height={26} rx={6} fill="url(#robot-shell)" stroke={silverDark} strokeWidth={1.5} />
+        <Rect x={13} y={45} width={5} height={16} rx={2.5} fill={glow} />
+        <Rect x={102} y={45} width={5} height={16} rx={2.5} fill={glow} />
+        <Path d="M60 14 V6" stroke={silverDark} strokeWidth={3} strokeLinecap="round" />
+        <Circle cx={60} cy={5} r={4} fill={glow} />
+        <Rect x={20} y={14} width={80} height={66} rx={30} fill="url(#robot-shell)" stroke={silverDark} strokeWidth={1.5} />
+        <Path d="M30 26 Q60 12 90 26" stroke={white} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.9} />
+        <Rect x={28} y={30} width={64} height={40} rx={18} fill="url(#robot-visor)" stroke={silverDark} strokeWidth={1.2} />
+        <Path d="M40 50 Q46 41 52 50" stroke={glow} strokeWidth={4.5} fill="none" strokeLinecap="round" />
+        <Path d="M68 50 Q74 41 80 50" stroke={glow} strokeWidth={4.5} fill="none" strokeLinecap="round" />
+        <Path d="M52 59 Q60 65 68 59" stroke={glow} strokeWidth={3} fill="none" strokeLinecap="round" />
+      </Svg>
+      <View className="absolute bottom-0 left-0 -rotate-12">
+        <Dice value={4} size={26} />
+      </View>
+    </View>
+  );
+}
+
+/** An arched wooden door in a gold frame with a crown on it: hosting your own room. */
+export function CreateRoomArt() {
+  const [pale, gold, dark, wood, woodDark, glow] = useThemeColors([
+    '--color-gold-pale',
+    '--color-gold',
+    '--color-gold-dark',
+    '--color-bronze',
+    '--color-bronze-dark',
+    '--color-gold-glow',
+  ]);
+  return (
+    <Svg width={96} height={96} viewBox="0 0 100 100">
+      <Defs>
+        <RadialGradient id="door-glow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={pale} stopOpacity={0.95} />
+          <Stop offset="0.45" stopColor={gold} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={gold} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="door-frame" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="0.5" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+        <LinearGradient id="door-wood" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={woodDark} />
+          <Stop offset="0.5" stopColor={wood} />
+          <Stop offset="1" stopColor={woodDark} />
+        </LinearGradient>
+      </Defs>
+      <Ellipse cx={50} cy={54} rx={50} ry={46} fill="url(#door-glow)" />
+      <Ellipse cx={50} cy={91} rx={44} ry={8} fill={glow} opacity={0.8} />
+      <Ellipse cx={50} cy={91} rx={42} ry={7} fill="none" stroke={dark} strokeWidth={4} />
+      <Ellipse cx={50} cy={91} rx={42} ry={7} fill="none" stroke={pale} strokeWidth={2} />
+      <Path d="M20 92 V44 Q20 12 50 12 Q80 12 80 44 V92 Z" fill="url(#door-frame)" stroke={dark} strokeWidth={1.2} />
+      <Path d="M27 90 V46 Q27 20 50 20 Q73 20 73 46 V90 Z" fill="url(#door-wood)" />
+      <Path d="M38 90 V24 M50 90 V20 M62 90 V24" stroke={woodDark} strokeWidth={1.4} opacity={0.7} />
+      <Rect x={27} y={40} width={46} height={4} fill={gold} opacity={0.9} />
+      <Rect x={27} y={74} width={46} height={4} fill={gold} opacity={0.9} />
+      <Polygon points="38,66 36,50 43,56 50,46 57,56 64,50 62,66" fill="url(#door-frame)" stroke={dark} strokeWidth={1} strokeLinejoin="round" />
+      <Circle cx={66} cy={62} r={2.4} fill={pale} />
+    </Svg>
+  );
+}
+
+/** Three friends, the one in front larger: joining someone else's room. */
+export function JoinRoomArt() {
+  const [light, base, deep, white] = useThemeColors(['--color-royal-light', '--color-royal', '--color-royal-dark', '--color-white']);
+  const person = (x: number, y: number, scale: number, fill: string) => (
+    <G transform={`translate(${x} ${y}) scale(${scale})`}>
+      <Circle cx={0} cy={-14} r={10} fill={fill} stroke={deep} strokeWidth={1} />
+      <Path d="M-17 16 Q-17 -2 0 -2 Q17 -2 17 16 Z" fill={fill} stroke={deep} strokeWidth={1} />
+    </G>
+  );
+  return (
+    <Svg width={96} height={96} viewBox="0 0 100 100">
+      <Defs>
+        <LinearGradient id="friend-front" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="1" stopColor={base} />
+        </LinearGradient>
+        <RadialGradient id="friend-glow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={white} stopOpacity={0.85} />
+          <Stop offset="0.4" stopColor={light} stopOpacity={0.6} />
+          <Stop offset="1" stopColor={light} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={50} cy={52} r={48} fill="url(#friend-glow)" />
+      <Circle cx={50} cy={50} r={38} fill="none" stroke={light} strokeWidth={2} opacity={0.75} />
+      <Ellipse cx={50} cy={88} rx={36} ry={6} fill={light} opacity={0.45} />
+      {person(26, 52, 0.95, base)}
+      {person(74, 52, 0.95, base)}
+      {person(50, 58, 1.25, 'url(#friend-front)')}
+    </Svg>
   );
 }

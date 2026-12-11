@@ -3,12 +3,14 @@ import {
   CalendarCheck,
   ChartNoAxesColumnIncreasing,
   ChevronRight,
+  CircleCheck,
   Crown,
   Gem,
   Gift,
   Plus,
   Settings,
   Smartphone,
+  Sparkle,
   Store,
   Trophy,
   Users,
@@ -16,8 +18,9 @@ import {
 } from 'lucide-react-native';
 import { Modal, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
-import { RewardArt } from '@/components/game/ludo-victory-screen';
+import { RayBurst, RewardArt, Sparkles } from '@/components/game/ludo-victory-screen';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
@@ -338,43 +341,227 @@ function WelcomeTile({ kind, amount, label }: { kind: 'coins' | 'gems'; amount: 
     <View
       accessible
       accessibilityLabel={`${amount} ${label}`}
-      className="flex-1 items-center gap-1 rounded-input border border-gold-line bg-gradient-night px-2 py-3">
-      <RewardArt kind={kind} size={46} />
-      <AppText variant="h2" tone="heading">
+      className="flex-1 items-center gap-0.5 rounded-input border-2 border-gold bg-night-deep px-2 py-3 shadow-glow-gold">
+      <View pointerEvents="none" className="absolute inset-[3px] rounded-input border border-gold-faint" />
+      <RewardArt kind={kind} size={58} />
+      <AppText variant="pageTitle" tone="heading" raised>
         +{amount}
       </AppText>
-      <AppText variant="caption" tone="soft">
+      <AppText variant="bodyStrong" tone="default">
         {label}
       </AppText>
     </View>
   );
 }
 
+/** A small gold laurel sprig curling up beside the welcome title. */
+function LaurelSprig({ flip = false }: { flip?: boolean }) {
+  const [pale, gold, dark] = useThemeColors(['--color-gold-pale', '--color-gold', '--color-gold-dark']);
+  const leaves = [
+    { x: 15, y: 34, r: -40 },
+    { x: 10, y: 25, r: -60 },
+    { x: 8, y: 16, r: -80 },
+    { x: 20, y: 28, r: 10 },
+    { x: 16, y: 18, r: -10 },
+    { x: 14, y: 9, r: -30 },
+  ];
+  return (
+    <Svg width={24} height={42} viewBox="0 0 24 42" style={flip ? { transform: [{ scaleX: -1 }] } : undefined}>
+      <Defs>
+        <LinearGradient id="sprig-leaf" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="1" stopColor={gold} />
+        </LinearGradient>
+      </Defs>
+      <Path d="M20 41 Q8 30 12 4" stroke={dark} strokeWidth={1.6} fill="none" />
+      {leaves.map(({ x, y, r }) => (
+        <Ellipse key={`${x}-${y}`} cx={x} cy={y} rx={5.5} ry={2.4} fill="url(#sprig-leaf)" stroke={dark} strokeWidth={0.6} transform={`rotate(${r} ${x} ${y})`} />
+      ))}
+    </Svg>
+  );
+}
+
+/** Red ribbon curls streaming out from behind both sides of the chest. */
+function ChestRibbon({ width }: { width: number }) {
+  const [light, dark, gold] = useThemeColors(['--color-player-red', '--color-burgundy-dark', '--color-gold']);
+  const curl = (
+    <G>
+      <Path d="M86 34 Q56 22 34 36 Q20 46 4 40 L12 52 L2 60 Q24 66 40 52 Q58 38 86 46 Z" fill="url(#chest-ribbon)" stroke={gold} strokeWidth={1} />
+      <Path d="M40 52 Q30 58 22 57 L28 50 Z" fill={dark} />
+    </G>
+  );
+  return (
+    <Svg width={width} height={width * 0.22} viewBox="0 0 300 66" style={{ position: 'absolute', bottom: 18 }}>
+      <Defs>
+        <LinearGradient id="chest-ribbon" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+      </Defs>
+      {curl}
+      <G transform="translate(300 0) scale(-1 1)">{curl}</G>
+    </Svg>
+  );
+}
+
+const CHEST_COINS = [
+  [48, 70], [64, 58], [82, 48], [100, 44], [120, 50], [140, 60], [156, 72],
+  [74, 62], [96, 56], [118, 62],
+  [70, 72], [92, 64], [112, 68], [56, 78], [132, 76], [100, 76], [84, 80], [118, 82],
+] as const;
+
+/** An open treasure chest heaped with gold coins and a diamond, glowing from inside. */
+function OpenChest({ width }: { width: number }) {
+  const [pale, gold, dark, deep, red, wine, wineDark, glow, gemLight, gem, gemDark] = useThemeColors([
+    '--color-gold-pale',
+    '--color-gold',
+    '--color-gold-dark',
+    '--color-gold-deep',
+    '--color-player-red',
+    '--color-burgundy',
+    '--color-burgundy-dark',
+    '--color-gold-glow',
+    '--color-player-blue-light',
+    '--color-mode-blue',
+    '--color-player-blue-dark',
+  ]);
+  const band = (x: number, y: number, w: number, h: number) => (
+    <G>
+      <Rect x={x} y={y} width={w} height={h} rx={2.5} fill="url(#chest-gold)" stroke={deep} strokeWidth={1} />
+      <Rect x={x + 1.5} y={y + 1} width={w - 3} height={1.5} rx={0.75} fill={pale} opacity={0.7} />
+    </G>
+  );
+  return (
+    <Svg width={width} height={width * 0.8} viewBox="0 0 200 160">
+      <Defs>
+        <LinearGradient id="chest-gold" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="0.4" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+        <LinearGradient id="chest-coin" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="0.5" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+        <LinearGradient id="chest-red" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={red} />
+          <Stop offset="1" stopColor={wineDark} />
+        </LinearGradient>
+        <LinearGradient id="chest-lid" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={wine} />
+          <Stop offset="1" stopColor={wineDark} />
+        </LinearGradient>
+        <RadialGradient id="chest-glow" cx="50%" cy="60%" r="50%">
+          <Stop offset="0" stopColor={pale} stopOpacity={1} />
+          <Stop offset="0.5" stopColor={glow} stopOpacity={0.8} />
+          <Stop offset="1" stopColor={glow} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+
+      {/* Lid thrown open behind the treasure: red outside, dark lining, gold trim and straps. */}
+      <Path d="M26 76 L34 20 Q100 0 166 20 L174 76 Z" fill="url(#chest-red)" stroke={gold} strokeWidth={3} strokeLinejoin="round" />
+      <Path d="M40 74 L46 30 Q100 14 154 30 L160 74 Z" fill="url(#chest-lid)" />
+      <Path d="M58 75 L62 16" stroke="url(#chest-gold)" strokeWidth={11} />
+      <Path d="M142 75 L138 16" stroke="url(#chest-gold)" strokeWidth={11} />
+      <Path d="M34 20 Q100 0 166 20" stroke={pale} strokeWidth={1.2} fill="none" opacity={0.8} />
+
+      {/* Light pouring out of the chest. */}
+      <Ellipse cx={100} cy={62} rx={86} ry={46} fill="url(#chest-glow)" />
+
+      {/* The coin heap, with a diamond resting on top. */}
+      <Path d="M28 84 Q54 40 100 38 Q148 40 172 84 Z" fill="url(#chest-coin)" stroke={dark} strokeWidth={1} />
+      {CHEST_COINS.map(([x, y]) => (
+        <G key={`${x}-${y}`}>
+          <Ellipse cx={x} cy={y + 1.6} rx={11} ry={4.6} fill={dark} />
+          <Ellipse cx={x} cy={y} rx={11} ry={4.6} fill="url(#chest-coin)" stroke={deep} strokeWidth={0.6} />
+          <Ellipse cx={x} cy={y} rx={6.5} ry={2.6} fill="none" stroke={dark} strokeWidth={0.8} />
+        </G>
+      ))}
+      <G transform="translate(108 20) scale(1.05)">
+        <Polygon points="12,17 18,9 30,9 36,17 24,40" fill={gem} />
+        <Polygon points="12,17 36,17 24,40" fill={gemDark} />
+        <Polygon points="18,17 30,17 24,40" fill={gem} />
+        <Polygon points="18,9 24,17 30,9" fill={gemLight} />
+        <Polygon points="12,17 18,9 18,17" fill={gemLight} opacity={0.75} />
+        <Polygon points="12,17 18,9 30,9 36,17 24,40" fill="none" stroke={gemLight} strokeWidth={1} />
+      </G>
+
+      {/* The chest body: red planks bound in gold, with a lock plate. */}
+      <Path d="M20 82 H180 L176 144 Q176 148 172 148 H28 Q24 148 24 144 Z" fill="url(#chest-red)" stroke={deep} strokeWidth={1.5} />
+      <Path d="M30 104 H170 M30 124 H170" stroke={wineDark} strokeWidth={1.2} opacity={0.7} />
+      {band(16, 78, 168, 13)}
+      {band(22, 138, 156, 11)}
+      {band(46, 80, 16, 68)}
+      {band(138, 80, 16, 68)}
+      {[54, 146].map((x) => [98, 118].map((y) => <Circle key={`${x}-${y}`} cx={x} cy={y} r={2} fill={deep} opacity={0.6} />))}
+      <Rect x={84} y={86} width={32} height={34} rx={6} fill="url(#chest-gold)" stroke={deep} strokeWidth={1.4} />
+      <Circle cx={100} cy={100} r={4.5} fill={deep} />
+      <Path d="M98 102 L96.5 112 H103.5 L102 102 Z" fill={deep} />
+
+      {/* A few coins spilled in front. */}
+      {[[36, 152], [52, 156], [164, 153]].map(([x, y]) => (
+        <Ellipse key={`${x}-${y}`} cx={x} cy={y} rx={9} ry={3.6} fill="url(#chest-coin)" stroke={deep} strokeWidth={0.6} />
+      ))}
+    </Svg>
+  );
+}
+
+const CHEST_STAGE = 260;
+const CHEST_WIDTH = 210;
+const CHEST_HEIGHT = CHEST_WIDTH * 0.8;
+/** How far the chest rises above the card's top edge. */
+const CHEST_OVERHANG = 118;
+
 /** Shown once after sign-up, so new players know the welcome coins and diamond are already in their wallet. */
 export function WelcomeKitModal({ visible, name, onCollect }: { visible: boolean; name: string; onCollect: () => void }) {
+  const [gold, success] = useThemeColors(['--color-gold-light', '--color-success']);
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onCollect}>
-      <View className="flex-1 items-center justify-center bg-shadow px-6">
-        <Animated.View
-          entering={enter.pop(0)}
-          accessibilityViewIsModal
-          className="w-full max-w-sm items-center gap-3 rounded-card border-2 border-gold-light bg-gradient-glass p-5 shadow-glow-gold">
-          <View pointerEvents="none" className="absolute inset-[4px] rounded-card-inner border border-gold-faint" />
-          <RewardArt kind="chest" size={96} />
-          <AppText variant="fancyTitle" tone="heading" align="center" raised accessibilityRole="header">
-            Welcome Kit!
-          </AppText>
-          <AppText variant="body" tone="soft" align="center">
-            {`Welcome to LudoQuest, ${name}! 🎉 Here's a little something to get you rolling 🎲`}
-          </AppText>
-          <View className="w-full flex-row gap-2.5">
-            <WelcomeTile kind="coins" amount={formatCount(WELCOME_REWARD.coins)} label="Coins" />
-            <WelcomeTile kind="gems" amount={String(WELCOME_REWARD.gems)} label={WELCOME_REWARD.gems === 1 ? 'Diamond' : 'Diamonds'} />
+      <View className="flex-1 items-center justify-center bg-shadow px-5">
+        <Animated.View entering={enter.pop(0)} accessibilityViewIsModal className="w-full max-w-sm" style={{ paddingTop: CHEST_OVERHANG }}>
+          <View
+            className="w-full items-center gap-3 rounded-card border-2 border-gold-light bg-gradient-glass px-4 pb-5 shadow-glow-gold"
+            style={{ paddingTop: CHEST_HEIGHT - CHEST_OVERHANG + 10 }}>
+            <View pointerEvents="none" className="absolute inset-[5px] rounded-card-inner border border-gold-line" />
+
+            <View className="w-full flex-row items-center justify-center gap-1.5">
+              <LaurelSprig />
+              <AppText variant="fancyTitle" tone="heading" align="center" numberOfLines={1} adjustsFontSizeToFit raised accessibilityRole="header" className="shrink">
+                Welcome to LudoQuest!
+              </AppText>
+              <LaurelSprig flip />
+            </View>
+            <AppText variant="bodyStrong" tone="default" align="center" className="-mt-1 px-2">
+              {`${name}, here's a special welcome gift to kickstart your journey! 🎲`}
+            </AppText>
+
+            <View className="mt-1 w-full flex-row gap-3">
+              <WelcomeTile kind="coins" amount={formatCount(WELCOME_REWARD.coins)} label="Coins" />
+              <WelcomeTile kind="gems" amount={String(WELCOME_REWARD.gems)} label={WELCOME_REWARD.gems === 1 ? 'Diamond' : 'Diamonds'} />
+            </View>
+
+            <View className="flex-row items-center gap-2">
+              <Sparkle size={14} color={gold} fill={gold} />
+              <CircleCheck size={18} color={success} strokeWidth={2.6} />
+              <AppText variant="label" tone="success">
+                Already added to your wallet!
+              </AppText>
+              <Sparkle size={14} color={gold} fill={gold} />
+            </View>
+
+            <Button label="Let's Play!" size="lg" labelVariant="fancy" trailingIcon={ChevronRight} fullWidth onPress={onCollect} />
           </View>
-          <AppText variant="caption" tone="gold" align="center">
-            Already added to your wallet ✨
-          </AppText>
-          <Button label="Let's Play!" onPress={onCollect} />
+
+          {/* The chest sits on the card's top edge, haloed and wrapped in a ribbon. */}
+          <View pointerEvents="none" className="absolute inset-x-0 top-0 items-center">
+            <View className="items-center justify-center" style={{ width: CHEST_STAGE, height: CHEST_HEIGHT }}>
+              <RayBurst size={CHEST_STAGE} />
+              <Sparkles width={CHEST_STAGE} height={CHEST_HEIGHT} />
+              <ChestRibbon width={CHEST_STAGE + 50} />
+              <OpenChest width={CHEST_WIDTH} />
+            </View>
+          </View>
         </Animated.View>
       </View>
     </Modal>

@@ -104,12 +104,15 @@ function SummaryItem({ icon: Icon, value, label, color, divider = true }: {
 }
 
 function SummaryCard({ record }: { record: PlayerRecord }) {
-  const [gold, success, error, bronze] = useThemeColors(['--color-gold-light', '--color-success', '--color-error', '--color-bronze-light']);
+  const [gold, success, error, silver, bronze] = useThemeColors(['--color-gold-light', '--color-success', '--color-error', '--color-silver', '--color-bronze-light']);
+  // Pass & Play games are neither won nor lost, so they are whatever the other counts leave.
+  const played = Math.max(0, record.matches - record.wins - record.losses - record.exits);
   return (
     <Animated.View entering={enter.fadeUp(0)} className="flex-row items-center rounded-card border border-gold-line bg-gradient-glass px-1.5 py-3 shadow-card">
       <SummaryItem icon={Trophy} value={record.matches} label="Total Games" color={gold} />
       <SummaryItem icon={Crown} value={record.wins} label="Wins" color={success} />
       <SummaryItem icon={CircleX} value={record.losses} label="Losses" color={error} />
+      <SummaryItem icon={Handshake} value={played} label="Played" color={silver} />
       <SummaryItem icon={LogOut} value={record.exits} label="Left" color={bronze} />
       <View className="items-center pl-1.5">
         <WinRateRing rate={winRate(record)} />

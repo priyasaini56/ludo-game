@@ -27,7 +27,7 @@ export interface RoomPlayer {
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // No 0/O or 1/I, which are easy to mix up.
-const CODE_LENGTH = 6;
+export const CODE_LENGTH = 6;
 const MAX_CODE_ATTEMPTS = 5;
 /** Postgres "unique violation": a code, seat colour or membership is already taken. */
 const UNIQUE_VIOLATION = '23505';

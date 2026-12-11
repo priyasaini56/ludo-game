@@ -27,6 +27,8 @@ export interface ButtonProps {
   size?: ButtonSize;
   icon?: ReactNode;
   trailingIcon?: LucideIcon;
+  /** Overrides the label's text style, e.g. the fancy script for a celebratory button. */
+  labelVariant?: TextVariant;
   /** Shows only the icon; the label is still announced to screen readers. */
   iconOnly?: boolean;
   loading?: boolean;
@@ -103,6 +105,7 @@ function Shine({ width }: { width: SharedValue<number> }) {
 
 export function Button({
   label,
+  labelVariant,
   onPress,
   variant = 'gold',
   size = 'lg',
@@ -166,7 +169,7 @@ export function Button({
             {icon}
             {!iconOnly && (
               // Gold buttons always use the serif heading face; outline buttons keep the sans label.
-              <AppText variant={variant === 'gold' ? 'h3' : sizing.text} tone={style.tone} numberOfLines={1} adjustsFontSizeToFit>
+              <AppText variant={labelVariant ?? (variant === 'gold' ? 'h3' : sizing.text)} tone={style.tone} numberOfLines={1} adjustsFontSizeToFit>
                 {label}
               </AppText>
             )}
