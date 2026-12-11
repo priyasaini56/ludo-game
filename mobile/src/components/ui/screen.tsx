@@ -9,6 +9,8 @@ export interface ScreenProps {
   children: ReactNode;
   /** Top of the palace's hanging banners as a fraction of screen height; omit for no banners. */
   bannerTop?: number;
+  /** Just the glowing night sky, without the palace arch and pillars. */
+  plainBackdrop?: boolean;
   /** Absolute-positioned scenery drawn above the backdrop and behind the content. */
   decor?: ReactNode;
   /** Scrollable content for forms and long pages; keyboard-aware either way. */
@@ -18,14 +20,14 @@ export interface ScreenProps {
   footer?: ReactNode;
 }
 
-export function Screen({ children, bannerTop, decor, scroll = false, contentClassName, footer }: ScreenProps) {
+export function Screen({ children, bannerTop, plainBackdrop = false, decor, scroll = false, contentClassName, footer }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const safeAreaStyle = { paddingTop: insets.top, paddingBottom: footer ? 0 : insets.bottom };
   const contentClasses = cn('w-full max-w-md self-center px-5', contentClassName);
 
   return (
     <View className="flex-1 bg-night-deep">
-      <SceneBackground bannerTop={bannerTop} />
+      <SceneBackground bannerTop={bannerTop} plain={plainBackdrop} />
       {decor}
       <KeyboardAvoidingView
         className="flex-1"

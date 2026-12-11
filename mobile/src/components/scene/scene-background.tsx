@@ -85,12 +85,69 @@ function CrownBanner({ cx, top, colors }: { cx: number; top: number; colors: Pal
   );
 }
 
+/** Red drapes tied back in the top corners, with a gold rail sweeping down each side. */
+export function CornerDrapes() {
+  const [burgundyLight, burgundy, burgundyDark, goldPale, gold, goldDeep] = useThemeColors([
+    '--color-burgundy-light', '--color-burgundy', '--color-burgundy-dark', '--color-gold-pale', '--color-gold', '--color-gold-deep',
+  ]);
+  // Upper curtain falls to a gold tie-back, then billows out below it to the screen edge.
+  const edge = 'M112 0 C102 34 86 70 66 104 C54 124 50 140 46 156 C58 182 52 230 34 280 C24 310 12 336 0 352';
+  const drape = `M0 0 ${edge.slice(1)} Z`;
+  const folds = ['M20 0 C24 60 22 120 14 200 C10 260 6 310 0 340', 'M44 0 C48 50 44 110 34 158 C38 200 30 250 16 300', 'M70 0 C70 40 62 80 50 118'];
+  const shines = ['M32 0 C36 56 34 112 26 170', 'M58 0 C60 44 54 90 44 132', 'M28 186 C34 220 30 262 18 300'];
+  const rail = 'M146 0 C84 20 62 70 58 150 C54 230 30 300 0 372';
+  const corner = (side: 'left' | 'right') => (
+    <Svg width={96} height={243} viewBox="0 0 150 380" style={side === 'right' ? { transform: [{ scaleX: -1 }] } : undefined}>
+      <Defs>
+        <LinearGradient id={`drape-${side}`} x1="0" y1="0" x2="1" y2="0.3">
+          <Stop offset="0" stopColor={burgundyDark} />
+          <Stop offset="0.45" stopColor={burgundy} />
+          <Stop offset="0.8" stopColor={burgundyLight} />
+          <Stop offset="1" stopColor={burgundy} />
+        </LinearGradient>
+      </Defs>
+      <Path d={rail} stroke={goldDeep} strokeWidth={7} fill="none" strokeLinecap="round" />
+      <Path d={rail} stroke={gold} strokeWidth={4} fill="none" strokeLinecap="round" />
+      <Path d={rail} stroke={goldPale} strokeWidth={1.2} fill="none" strokeLinecap="round" opacity={0.85} />
+
+      <Path d={drape} fill={`url(#drape-${side})`} />
+      {folds.map((d) => (
+        <Path key={d} d={d} stroke={burgundyDark} strokeWidth={5} fill="none" strokeLinecap="round" opacity={0.75} />
+      ))}
+      {shines.map((d) => (
+        <Path key={d} d={d} stroke={burgundyLight} strokeWidth={3} fill="none" strokeLinecap="round" opacity={0.6} />
+      ))}
+      <Path d={edge} stroke={goldDeep} strokeWidth={6} fill="none" />
+      <Path d={edge} stroke={gold} strokeWidth={3.5} fill="none" />
+      <Path d={edge} stroke={goldPale} strokeWidth={1} fill="none" opacity={0.8} />
+
+      {/* Valance across the top. */}
+      <Path d="M0 0 H150 V10 Q135 26 118 12 Q100 28 82 12 Q64 28 46 12 Q28 28 10 12 Q4 20 0 16 Z" fill={burgundyDark} />
+      <Path d="M150 10 Q135 26 118 12 Q100 28 82 12 Q64 28 46 12 Q28 28 10 12 Q4 20 0 16" stroke={gold} strokeWidth={2} fill="none" />
+
+      {/* Tie-back with a tassel. */}
+      <Path d="M0 146 Q26 150 50 158 L48 168 Q24 162 0 160 Z" fill={gold} stroke={goldDeep} strokeWidth={1.2} />
+      <Path d="M2 150 Q26 154 48 161" stroke={goldPale} strokeWidth={1} fill="none" opacity={0.8} />
+      <Circle cx={50} cy={164} r={5} fill={gold} stroke={goldDeep} strokeWidth={1.2} />
+      <Path d="M50 169 V178 M47 169 L45 186 M53 169 L55 186 M50 169 V188" stroke={gold} strokeWidth={1.6} strokeLinecap="round" />
+    </Svg>
+  );
+  return (
+    <View pointerEvents="none" className="absolute inset-x-0 top-0 flex-row justify-between">
+      {corner('left')}
+      {corner('right')}
+    </View>
+  );
+}
+
 export interface SceneBackgroundProps {
   /** Top of the hanging banners as a fraction of the screen height; omit to hide them. */
   bannerTop?: number;
+  /** Skips the arch, pillars and tiled floor, leaving the sky, a soft central glow and the gold dust. */
+  plain?: boolean;
 }
 
-export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
+export function SceneBackground({ bannerTop, plain = false }: SceneBackgroundProps) {
   const [
     glow, light, mid, night, deep,
     pillarLight, pillar, pillarDark,
@@ -156,33 +213,43 @@ export function SceneBackground({ bannerTop }: SceneBackgroundProps) {
 
         <Rect width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#palace-sky)" />
 
-        <Path d="M-60 640 V300 C-60 220 -20 180 30 180 C60 180 84 210 84 250 V640 Z" fill={pillarDark} opacity={0.75} />
-        <Path d="M460 640 V300 C460 220 420 180 370 180 C340 180 316 210 316 250 V640 Z" fill={pillarDark} opacity={0.75} />
+        {plain ? (
+          <>
+            <Ellipse cx={200} cy={300} rx={260} ry={320} fill="url(#palace-arch-glow)" />
+            {/* Warm light behind the header art. */}
+            <Ellipse cx={200} cy={150} rx={230} ry={170} fill="url(#palace-floor-glow)" />
+          </>
+        ) : (
+          <>
+            <Path d="M-60 640 V300 C-60 220 -20 180 30 180 C60 180 84 210 84 250 V640 Z" fill={pillarDark} opacity={0.75} />
+            <Path d="M460 640 V300 C460 220 420 180 370 180 C340 180 316 210 316 250 V640 Z" fill={pillarDark} opacity={0.75} />
 
-        <Path d={`${archPath} Z`} fill={pillarDark} />
-        <Path d={`${archPath} Z`} fill="url(#palace-arch-glow)" />
-        {[-150, -90, -35, 35, 90, 150].map((dx) => (
-          <Polygon key={dx} points={`200,96 ${200 + dx - 10},640 ${200 + dx + 10},640`} fill={goldLight} opacity={0.035} />
-        ))}
-        <Path d={archPath} fill="none" stroke={goldDeep} strokeWidth={9} />
-        <Path d={archPath} fill="none" stroke={goldDark} strokeWidth={4} />
-        <Path d={archPath} fill="none" stroke={goldLight} strokeWidth={1} opacity={0.7} />
-        <Polygon points="200,70 210,84 200,98 190,84" fill="url(#palace-gold)" stroke={goldDeep} strokeWidth={1} />
+            <Path d={`${archPath} Z`} fill={pillarDark} />
+            <Path d={`${archPath} Z`} fill="url(#palace-arch-glow)" />
+            {[-150, -90, -35, 35, 90, 150].map((dx) => (
+              <Polygon key={dx} points={`200,96 ${200 + dx - 10},640 ${200 + dx + 10},640`} fill={goldLight} opacity={0.035} />
+            ))}
+            <Path d={archPath} fill="none" stroke={goldDeep} strokeWidth={9} />
+            <Path d={archPath} fill="none" stroke={goldDark} strokeWidth={4} />
+            <Path d={archPath} fill="none" stroke={goldLight} strokeWidth={1} opacity={0.7} />
+            <Polygon points="200,70 210,84 200,98 190,84" fill="url(#palace-gold)" stroke={goldDeep} strokeWidth={1} />
 
-        <Pillar x={66} width={22} top={262} bottom={640} colors={colors} />
-        <Pillar x={312} width={22} top={262} bottom={640} colors={colors} />
-        <Pillar x={-6} width={40} top={140} bottom={700} colors={colors} />
-        <Pillar x={366} width={40} top={140} bottom={700} colors={colors} />
+            <Pillar x={66} width={22} top={262} bottom={640} colors={colors} />
+            <Pillar x={312} width={22} top={262} bottom={640} colors={colors} />
+            <Pillar x={-6} width={40} top={140} bottom={700} colors={colors} />
+            <Pillar x={366} width={40} top={140} bottom={700} colors={colors} />
 
-        <Rect x={0} y={FLOOR_Y} width={VIEW_WIDTH} height={VIEW_HEIGHT - FLOOR_Y} fill="url(#palace-floor)" />
-        {FLOOR_RAYS.map((x) => (
-          <Line key={x} x1={VANISH.x} y1={VANISH.y} x2={x} y2={VIEW_HEIGHT} stroke={goldDark} strokeWidth={0.8} opacity={0.18} />
-        ))}
-        {[668, 712, 772, 850].map((y) => (
-          <Line key={y} x1={0} y1={y} x2={VIEW_WIDTH} y2={y} stroke={goldDark} strokeWidth={0.8} opacity={0.14} />
-        ))}
-        <Line x1={0} y1={FLOOR_Y} x2={VIEW_WIDTH} y2={FLOOR_Y} stroke={goldDark} strokeWidth={1.2} opacity={0.5} />
-        <Ellipse cx={200} cy={FLOOR_Y + 30} rx={200} ry={70} fill="url(#palace-floor-glow)" />
+            <Rect x={0} y={FLOOR_Y} width={VIEW_WIDTH} height={VIEW_HEIGHT - FLOOR_Y} fill="url(#palace-floor)" />
+            {FLOOR_RAYS.map((x) => (
+              <Line key={x} x1={VANISH.x} y1={VANISH.y} x2={x} y2={VIEW_HEIGHT} stroke={goldDark} strokeWidth={0.8} opacity={0.18} />
+            ))}
+            {[668, 712, 772, 850].map((y) => (
+              <Line key={y} x1={0} y1={y} x2={VIEW_WIDTH} y2={y} stroke={goldDark} strokeWidth={0.8} opacity={0.14} />
+            ))}
+            <Line x1={0} y1={FLOOR_Y} x2={VIEW_WIDTH} y2={FLOOR_Y} stroke={goldDark} strokeWidth={1.2} opacity={0.5} />
+            <Ellipse cx={200} cy={FLOOR_Y + 30} rx={200} ry={70} fill="url(#palace-floor-glow)" />
+          </>
+        )}
 
         {bannerY !== undefined && (
           <>

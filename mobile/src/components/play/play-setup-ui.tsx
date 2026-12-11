@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { ArrowLeft, Check, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeft, Check, ChevronRight, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
+import { GlossyPawn, ROOM_TABLE_ASPECT, RoomTable } from '@/components/game/board-stage';
 import { Dice } from '@/components/game/dice';
 import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
+import { Ribbon } from '@/components/game/ludo-victory-screen';
+import { CornerDrapes } from '@/components/scene/scene-background';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Card } from '@/components/ui/card';
@@ -66,6 +69,200 @@ export function SetupSection({ label, children }: { label: string; children: Rea
         {label}
       </AppText>
       {children}
+    </View>
+  );
+}
+export function StageSetupLayout({ header, children, onBack }: { header: ReactNode; children: ReactNode; onBack?: () => void }) {
+  const { width } = useWindowDimensions();
+  const gold = useThemeColor('--color-gold-light');
+  const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')));
+  const tableWidth = Math.min(width, 448);
+  return (
+    <Screen scroll plainBackdrop contentClassName="px-5 pt-1" decor={<CornerDrapes />}>
+      {/* Above the table, so its gold frame tucks in behind the last panel. */}
+      <View className="z-10 gap-3">
+        {header}
+        {children}
+        {/* Floats in the corner beside the header art instead of pushing everything down. */}
+        <BouncyPressable
+          onPress={goBack}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          className="absolute top-0 left-0 h-10 w-10 items-center justify-center rounded-input border-2 border-gold-light bg-glass">
+          <ArrowLeft size={20} color={gold} strokeWidth={2.75} />
+        </BouncyPressable>
+      </View>
+      {/* The table sits in the flow at the very bottom, so the panels can never cover the pawns. */}
+      <View className="flex-1" />
+      <View pointerEvents="none" className="-mx-5 items-center" style={{ marginTop: -tableWidth * ROOM_TABLE_ASPECT * 0.42 }}>
+        <RoomTable width={tableWidth} />
+      </View>
+    </Screen>
+  );
+}
+
+/** Art above a red ribbon title and a one-line subtitle. */
+export function StageHeader({ art, title, subtitle }: { art: ReactNode; title: string; subtitle: string }) {
+  const { width } = useWindowDimensions();
+  return (
+    <Animated.View entering={enter.fade()} className="items-center">
+      {art}
+      {/* Pulled up so the ribbon overlaps the foot of the art, as if the pieces stand behind it. */}
+      <View className="mt-4">
+        {/* Non-breaking spaces: Android otherwise wraps a title like "Pass & Play" at the "&" and hides the rest. */}
+        <Ribbon title={title.replace(/ /g, ' ')} width={Math.min(width - 24, 340)} variant="fancyTitle" delayMs={100} calm />
+      </View>
+      <AppText variant="bodyStrong" tone="default" align="center" className="mt-1">
+        {subtitle}
+      </AppText>
+    </Animated.View>
+  );
+}
+
+/** A bright gold-framed panel on the stage screens. */
+export function StagePanel({ children, index }: { children: ReactNode; index: number }) {
+  return (
+    <Card entering={enter.fadeUp(index)} className="border-2 border-gold-light shadow-glow-gold" contentClassName="gap-3 p-3.5">
+      {children}
+    </Card>
+  );
+}
+
+export function FieldLabel({ icon: Icon, label, hint }: { icon: LucideIcon; label: string; hint?: string }) {
+  const gold = useThemeColor('--color-gold-light');
+  return (
+    <View className="gap-0.5">
+      <View className="flex-row items-center gap-2">
+        <Icon size={18} color={gold} fill={gold} fillOpacity={0.3} strokeWidth={2.2} />
+        <AppText variant="title" tone="heading">
+          {label}
+        </AppText>
+      </View>
+      {hint && (
+        <AppText variant="caption" tone="default">
+          {hint}
+        </AppText>
+      )}
+    </View>
+  );
+}
+
+/** One rounded track split into player counts; the chosen count lights up gold. */
+export function PlayerCountChoice<T extends number>({ counts, value, onChange }: {
+  counts: readonly T[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const [ink, soft] = useThemeColors(['--color-text-on-gold', '--color-text-soft']);
+  return (
+    <View accessibilityRole="radiogroup" className="h-12 flex-row items-center rounded-full border border-gold-line bg-input p-0.5">
+      {counts.map((count, index) => {
+        const selected = count === value;
+        const showDivider = index < counts.length - 1 && !selected && counts[index + 1] !== value;
+        return (
+          <View key={count} className="h-full flex-1 flex-row items-center">
+            <BouncyPressable
+              onPress={() => onChange(count)}
+              scaleTo={pressScale.subtle}
+              accessibilityRole="radio"
+              accessibilityLabel={`${count} players`}
+              accessibilityState={{ selected }}
+              className={cn(
+                'h-full flex-1 flex-row items-center justify-center gap-2 overflow-hidden rounded-full',
+                selected && 'border border-gold-pale bg-gradient-gold shadow-glow-gold',
+              )}>
+              {selected && <View pointerEvents="none" className="absolute inset-x-3 top-0.5 h-2/5 rounded-full bg-gradient-gloss" />}
+              <Users size={18} color={selected ? ink : soft} fill={selected ? ink : soft} strokeWidth={2} />
+              <AppText variant="h3" tone={selected ? 'onGold' : 'default'}>
+                {count}
+              </AppText>
+            </BouncyPressable>
+            {showDivider && <View className="h-1/2 w-px bg-gold-line" />}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const TOKEN_TILE: Record<PlayerColor, { ring: string; pill: string; glow: string }> = {
+  red: { ring: 'border-player-red-light', pill: 'bg-player-red border-player-red-light', glow: 'bg-player-red' },
+  blue: { ring: 'border-player-blue-light', pill: 'bg-player-blue border-player-blue-light', glow: 'bg-player-blue' },
+  yellow: { ring: 'border-player-yellow-light', pill: 'bg-player-yellow border-player-yellow-light', glow: 'bg-player-yellow' },
+  green: { ring: 'border-player-green-light', pill: 'bg-player-green border-player-green-light', glow: 'bg-player-green' },
+};
+
+/**
+ * Four colour tiles: a big pawn, its colour name below and, once picked, a "Player N" tab and a tick.
+ * Pass `colors` in turn order (PLAYER_COLORS): the game seats players in that order whatever order
+ * they were picked in, so a tile's player number is its place among the picked tiles.
+ */
+export function TokenTiles({ colors, selected, onToggle }: {
+  colors: readonly PlayerColor[];
+  selected: readonly PlayerColor[];
+  onToggle: (color: PlayerColor) => void;
+}) {
+  const shades = usePlayerShades();
+  const [tick, night] = useThemeColors(['--color-white', '--color-night-deep']);
+  const seated = colors.filter((color) => selected.includes(color));
+  return (
+    <View className="flex-row gap-2 pt-2">
+      {colors.map((color) => {
+        const seat = seated.indexOf(color);
+        const picked = seat >= 0;
+        const look = TOKEN_TILE[color];
+        const name = color.charAt(0).toUpperCase() + color.slice(1);
+        return (
+          <BouncyPressable
+            key={color}
+            onPress={() => onToggle(color)}
+            scaleTo={pressScale.subtle}
+            accessibilityRole="checkbox"
+            accessibilityLabel={picked ? `${name}, player ${seat + 1}` : name}
+            accessibilityState={{ checked: picked }}
+            className="flex-1">
+            <View
+              className={cn(
+                'h-24 items-center justify-end overflow-hidden rounded-input border-2 pb-1.5',
+                picked ? look.ring : 'border-gold-line',
+              )}>
+              {/* Bright colour glowing out from behind the pawn, deepening to the edges. */}
+              <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute' }}>
+                <Defs>
+                  <RadialGradient id={`tile-${color}`} cx="50%" cy="40%" r="70%">
+                    <Stop offset="0" stopColor={shades[color][1]} />
+                    <Stop offset="0.45" stopColor={shades[color][1]} stopOpacity={0.85} />
+                    <Stop offset="1" stopColor={shades[color][2]} />
+                  </RadialGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill={`url(#tile-${color})`} />
+                {!picked && <Rect width="100%" height="100%" fill={night} opacity={0.35} />}
+              </Svg>
+              <View pointerEvents="none" className="absolute inset-x-0 top-0 h-2/5 bg-gradient-gloss opacity-25" />
+              <View className="flex-1 items-center justify-center pt-3">
+                <GlossyPawn color={color} size={46} />
+              </View>
+              <View className={cn('w-[86%] items-center rounded-full border py-0.5', look.pill)}>
+                <AppText variant="micro" tone={color === 'yellow' ? 'onGold' : 'default'} numberOfLines={1}>
+                  {name}
+                </AppText>
+              </View>
+            </View>
+            {picked && (
+              <>
+                <View className="absolute -top-2 self-center rounded-full border border-gold-pale bg-gradient-gold px-2">
+                  <AppText variant="micro" tone="onGold" numberOfLines={1}>
+                    Player {seat + 1}
+                  </AppText>
+                </View>
+                <View className={cn('absolute top-2 right-1.5 h-5 w-5 items-center justify-center rounded-full border border-white', look.glow)}>
+                  <Check size={12} color={tick} strokeWidth={3.5} />
+                </View>
+              </>
+            )}
+          </BouncyPressable>
+        );
+      })}
     </View>
   );
 }
@@ -490,6 +687,82 @@ export function CreateRoomArt() {
       <Rect x={27} y={74} width={46} height={4} fill={gold} opacity={0.9} />
       <Polygon points="38,66 36,50 43,56 50,46 57,56 64,50 62,66" fill="url(#door-frame)" stroke={dark} strokeWidth={1} strokeLinejoin="round" />
       <Circle cx={66} cy={62} r={2.4} fill={pale} />
+    </Svg>
+  );
+}
+
+/** A peaked wooden gate in a gold frame with a crown panel, glowing rays behind it. */
+export function RoomGateArt({ size = 112 }: { size?: number }) {
+  const [pale, light, gold, dark, deep, wood, woodDark, woodLight] = useThemeColors([
+    '--color-gold-pale',
+    '--color-gold-light',
+    '--color-gold',
+    '--color-gold-dark',
+    '--color-gold-deep',
+    '--color-bronze',
+    '--color-bronze-dark',
+    '--color-bronze-light',
+  ]);
+  const roofY = (x: number) => 45 - Math.min(x - 29, 91 - x) * 0.84 + 1;
+  const rays = Array.from({ length: 14 }, (_, i) => (i / 14) * Math.PI * 2);
+  return (
+    <Svg width={size} height={size} viewBox="0 0 120 120">
+      <Defs>
+        <RadialGradient id="gate-glow" cx="50%" cy="45%" r="50%">
+          <Stop offset="0" stopColor={pale} stopOpacity={1} />
+          <Stop offset="0.35" stopColor={light} stopOpacity={0.6} />
+          <Stop offset="1" stopColor={gold} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="gate-gold" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="0.5" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+        <LinearGradient id="gate-wood" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={woodDark} />
+          <Stop offset="0.5" stopColor={wood} />
+          <Stop offset="0.62" stopColor={woodLight} stopOpacity={0.9} />
+          <Stop offset="1" stopColor={woodDark} />
+        </LinearGradient>
+        <LinearGradient id="gate-panel" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={woodDark} />
+          <Stop offset="1" stopColor={wood} />
+        </LinearGradient>
+      </Defs>
+
+      <Ellipse cx={60} cy={54} rx={60} ry={54} fill="url(#gate-glow)" />
+      {rays.map((angle) => (
+        <Polygon
+          key={angle}
+          points={`60,50 ${60 + Math.cos(angle - 0.06) * 62},${50 + Math.sin(angle - 0.06) * 62} ${60 + Math.cos(angle + 0.06) * 62},${50 + Math.sin(angle + 0.06) * 62}`}
+          fill={pale}
+          opacity={0.18}
+        />
+      ))}
+
+      {/* Gold frame, then the wooden door inside it. */}
+      <Path d="M22 112 V42 L60 10 L98 42 V112 Z" fill="url(#gate-gold)" stroke={deep} strokeWidth={1.4} strokeLinejoin="round" />
+      <Path d="M29 110 V45 L60 19 L91 45 V110 Z" fill="url(#gate-wood)" />
+      {[37, 45, 53, 67, 75, 83].map((x) => (
+        <Path key={x} d={`M${x} 110 V${roofY(x)}`} stroke={woodDark} strokeWidth={1.3} opacity={0.75} />
+      ))}
+      <Path d="M60 110 V24" stroke={woodDark} strokeWidth={1.6} opacity={0.85} />
+
+      {/* Crown panel near the top. */}
+      <Path d="M40 66 V48 L60 31 L80 48 V66 Z" fill="url(#gate-panel)" stroke={gold} strokeWidth={2} strokeLinejoin="round" />
+      <Polygon points="48,61 46,46 53,52 60,42 67,52 74,46 72,61" fill="url(#gate-gold)" stroke={deep} strokeWidth={1} strokeLinejoin="round" />
+      <Circle cx={60} cy={42} r={1.8} fill={pale} />
+      <Circle cx={46} cy={46} r={1.5} fill={pale} />
+      <Circle cx={74} cy={46} r={1.5} fill={pale} />
+
+      {/* Gold bands, studs and the handle. */}
+      <Rect x={29} y={72} width={62} height={4} fill="url(#gate-gold)" />
+      <Rect x={29} y={96} width={62} height={4} fill="url(#gate-gold)" />
+      {[34, 86].map((x) => [74, 98].map((y) => <Circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} fill={pale} />))}
+      <Circle cx={68} cy={86} r={2.6} fill={pale} stroke={deep} strokeWidth={0.8} />
+      <Rect x={16} y={108} width={88} height={8} rx={2} fill="url(#gate-gold)" stroke={deep} strokeWidth={1} />
+      <Path d="M24 40 L60 8 L96 40" stroke={pale} strokeWidth={1} fill="none" opacity={0.8} />
+      <Polygon points="60,0 64,6 60,12 56,6" fill="url(#gate-gold)" stroke={deep} strokeWidth={0.8} />
     </Svg>
   );
 }

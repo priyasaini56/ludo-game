@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
 
+import { Dice } from '@/components/game/dice';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { enter } from '@/theme/motion';
 import type { PlayerColor } from '@/types/game';
@@ -211,18 +212,34 @@ function useBoardColors() {
 
 type BoardColors = ReturnType<typeof useBoardColors>;
 
-/** Glossy radial gradients for the four pawns, named `<idPrefix>-pawn-<color>`. */
-function PawnGradients({ idPrefix, shades }: { idPrefix: string; shades: BoardColors['pawnShades'] }) {
+/**
+ * Glossy radial gradients for the four pawns, named `<idPrefix>-pawn-<color>`.
+ */
+function PawnGradients({ idPrefix, shades, bright = false }: { idPrefix: string; shades: BoardColors['pawnShades']; bright?: boolean }) {
   return (
     <>
       {(Object.keys(shades) as PlayerColor[]).map((color) => (
-        <RadialGradient key={color} id={`${idPrefix}-pawn-${color}`} cx="35%" cy="28%" r="80%">
+        <RadialGradient key={color} id={`${idPrefix}-pawn-${color}`} cx="35%" cy="28%" r={bright ? '95%' : '80%'}>
           <Stop offset="0" stopColor={shades[color][0]} />
-          <Stop offset="0.45" stopColor={shades[color][1]} />
+          <Stop offset={bright ? 0.6 : 0.45} stopColor={shades[color][1]} />
           <Stop offset="1" stopColor={shades[color][2]} />
         </RadialGradient>
       ))}
     </>
+  );
+}
+
+/** A single bright glossy pawn, `size` points tall, for tiles and badges. */
+export function GlossyPawn({ color, size }: { color: PlayerColor; size: number }) {
+  const { pawnShades, ink, shine } = useBoardColors();
+  const idPrefix = `glossy-${color}`;
+  return (
+    <Svg width={size * (44 / 62)} height={size} viewBox="-22 -58 44 62">
+      <Defs>
+        <PawnGradients idPrefix={idPrefix} shades={pawnShades} bright />
+      </Defs>
+      <Pawn idPrefix={idPrefix} color={color} x={0} y={0} scale={1} ink={ink} shine={shine} />
+    </Svg>
   );
 }
 
@@ -414,6 +431,131 @@ export function PawnLineup({ width }: { width: number }) {
           <Twinkle key={`${x}-${y}`} x={x} y={y} color={goldPale} size={5} />
         ))}
       </Svg>
+    </Animated.View>
+  );
+}
+
+const HUDDLE_WIDTH = 220;
+const HUDDLE_HEIGHT = 130;
+
+/** Back pawns first so the front ones overlap them; red stands tallest in the middle. */
+const HUDDLE: readonly { color: PlayerColor; x: number; y: number; scale: number }[] = [
+  { color: 'blue', x: 66, y: 114, scale: 1.3 },
+  { color: 'green', x: 156, y: 114, scale: 1.25 },
+  { color: 'red', x: 96, y: 110, scale: 1.55 },
+  { color: 'yellow', x: 126, y: 112, scale: 1.4 },
+];
+
+/** Four glossy pawns huddled in a soft burst of gold light, a die in front. */
+export function PawnHuddle({ width = 176 }: { width?: number }) {
+  const colors = useBoardColors();
+  const { pawnShades, goldPale, goldLight, gold, ink, shine } = colors;
+  const height = width * (HUDDLE_HEIGHT / HUDDLE_WIDTH);
+  const scale = width / HUDDLE_WIDTH;
+  const beams = [-62, -38, -16, 16, 38, 62];
+  return (
+    <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={width} height={height} viewBox={`0 0 ${HUDDLE_WIDTH} ${HUDDLE_HEIGHT}`}>
+        <Defs>
+          <PawnGradients idPrefix="huddle" shades={pawnShades} bright />
+          <RadialGradient id="huddle-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={shine} stopOpacity={1} />
+            <Stop offset="0.25" stopColor={goldPale} stopOpacity={0.9} />
+            <Stop offset="0.55" stopColor={goldLight} stopOpacity={0.4} />
+            <Stop offset="1" stopColor={gold} stopOpacity={0} />
+          </RadialGradient>
+          <LinearGradient id="huddle-beam" x1="0" y1="1" x2="0" y2="0">
+            <Stop offset="0" stopColor={goldPale} stopOpacity={0.6} />
+            <Stop offset="1" stopColor={goldPale} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        {beams.map((angle) => (
+          <Polygon key={angle} points="104,80 116,80 126,-20 94,-20" fill="url(#huddle-beam)" transform={`rotate(${angle} 110 80)`} />
+        ))}
+        <Ellipse cx={110} cy={74} rx={110} ry={62} fill="url(#huddle-glow)" />
+        {HUDDLE.map(({ color, x, y, scale: s }) => (
+          <Pawn key={color} idPrefix="huddle" color={color} x={x} y={y} scale={s} ink={ink} shine={shine} />
+        ))}
+        <Twinkle x={30} y={40} color={goldPale} size={5} />
+        <Twinkle x={192} y={34} color={goldPale} size={4} />
+      </Svg>
+      {/* Raised clear of the ribbon that overlaps the foot of the art, so the die stays in view. */}
+      <View className="absolute rotate-12" style={{ left: 98 * scale, bottom: 14 }}>
+        <Dice value={5} size={Math.round(36 * scale)} />
+      </View>
+    </View>
+  );
+}
+
+const TABLE_WIDTH = 400;
+const TABLE_HEIGHT = 230;
+
+export const ROOM_TABLE_ASPECT = TABLE_HEIGHT / TABLE_WIDTH;
+
+/** A board edge-on at the foot of the screen, running off the bottom. */
+const TABLE_BOARD: BoardGeometry = { farY: 150, nearY: 330, farLeft: 60, farRight: 340, nearLeft: -170, nearRight: 570 };
+
+/** Two pawns on each side, leaving the middle for the dice. */
+const TABLE_PAWNS: readonly { color: PlayerColor; x: number; y: number; scale: number }[] = [
+  { color: 'red', x: 62, y: 178, scale: 1.45 },
+  { color: 'yellow', x: 346, y: 180, scale: 1.4 },
+  { color: 'blue', x: 104, y: 210, scale: 1.55 },
+  { color: 'green', x: 304, y: 208, scale: 1.45 },
+];
+
+/** Gold frame sweeping down from the sides into the board, with pawns and dice on it. */
+export function RoomTable({ width }: { width: number }) {
+  const colors = useBoardColors();
+  const { pawnShades, goldPale, goldLight, gold, goldDeep, ink, shine } = colors;
+  const projector = projectorFor(TABLE_BOARD);
+  const height = width * ROOM_TABLE_ASPECT;
+  const diceSize = Math.round(width * 0.12);
+  const frame = 'M-4 20 C30 60 20 130 120 142 H280 C380 130 370 60 404 20';
+
+  return (
+    <Animated.View entering={enter.fadeUp(3)} style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={width} height={height} viewBox={`0 0 ${TABLE_WIDTH} ${TABLE_HEIGHT}`}>
+        <Defs>
+          <PawnGradients idPrefix="table" shades={pawnShades} />
+          <RadialGradient id="table-glow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0" stopColor={goldLight} stopOpacity={0.65} />
+            <Stop offset="0.5" stopColor={gold} stopOpacity={0.2} />
+            <Stop offset="1" stopColor={gold} stopOpacity={0} />
+          </RadialGradient>
+          <LinearGradient id="table-fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={ink} stopOpacity={0.5} />
+            <Stop offset="0.4" stopColor={ink} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+
+        <Ellipse cx={200} cy={150} rx={210} ry={70} fill="url(#table-glow)" />
+        <G opacity={0.95}>
+          <BoardSurface projector={projector} colors={colors} rimWidth={2.5} />
+        </G>
+        <Polygon points={projector.quad(0, 0, GRID, GRID)} fill="url(#table-fade)" />
+
+        <Path d={frame} stroke={goldDeep} strokeWidth={7} fill="none" />
+        <Path d={frame} stroke={gold} strokeWidth={4} fill="none" />
+        <Path d={frame} stroke={goldPale} strokeWidth={1.2} fill="none" opacity={0.85} />
+        <Ellipse cx={200} cy={142} rx={60} ry={3} fill={goldPale} opacity={0.7} />
+
+        {TABLE_PAWNS.map(({ color, x, y, scale }) => (
+          <Pawn key={color} idPrefix="table" color={color} x={x} y={y} scale={scale} ink={ink} shine={shine} />
+        ))}
+
+        {[[30, 120], [372, 116], [150, 128], [252, 126], [200, 222]].map(([x, y]) => (
+          <Twinkle key={`${x}-${y}`} x={x} y={y} color={goldPale} size={5} />
+        ))}
+      </Svg>
+
+      <View className="absolute flex-row items-end self-center" style={{ top: height * 0.62, gap: diceSize * 0.25 }}>
+        <View className="-rotate-12">
+          <Dice value={5} size={diceSize} />
+        </View>
+        <View className="rotate-12" style={{ marginBottom: diceSize * 0.15 }}>
+          <Dice value={3} size={diceSize} />
+        </View>
+      </View>
     </Animated.View>
   );
 }
