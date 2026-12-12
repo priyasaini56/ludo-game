@@ -1,6 +1,15 @@
-import type { ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Stop } from 'react-native-svg';
 
 import { Dice } from '@/components/game/dice';
@@ -121,7 +130,24 @@ interface DieFace {
 
 const DIE_FRONT = { origin: [34, 50], across: [42, 5], down: [-3, 42] } as const;
 const DIE_DEPTH = [15, -17] as const;
+/** How far along each edge the die's corners start to curve. */
+const DIE_CORNER = 0.22;
 const ORBIT = { cx: 60, cy: 74, rx: 56, ry: 13, tilt: -10 } as const;
+
+/** A four-cornered face as a path with its corners rounded off by `radius` (a share of each edge, at most half). */
+function roundedFace(corners: readonly (readonly [number, number])[], radius: number): string {
+  const towards = (from: readonly [number, number], to: readonly [number, number]) =>
+    [from[0] + (to[0] - from[0]) * radius, from[1] + (to[1] - from[1]) * radius] as const;
+  return (
+    corners
+      .map((corner, index) => {
+        const before = towards(corner, corners[(index + corners.length - 1) % corners.length]);
+        const after = towards(corner, corners[(index + 1) % corners.length]);
+        return `${index === 0 ? "M" : "L"}${before[0]} ${before[1]} Q${corner[0]} ${corner[1]} ${after[0]} ${after[1]}`;
+      })
+      .join(" ") + " Z"
+  );
+}
 
 /** Drawn in a 120×120 box; shared by the board stage and the splash. */
 function DieArt({ idPrefix }: { idPrefix: string }) {
@@ -161,7 +187,7 @@ function DieArt({ idPrefix }: { idPrefix: string }) {
         const corners = [at(0, 0), at(1, 0), at(1, 1), at(0, 1)];
         return (
           <G key={`${o[0]}-${o[1]}-${d[1]}`}>
-            <Polygon points={corners.map(([x, y]) => `${x},${y}`).join(' ')} fill={fill} stroke={fill} strokeWidth={5} strokeLinejoin="round" />
+            <Path d={roundedFace(corners, DIE_CORNER)} fill={fill} stroke={fill} strokeWidth={3} strokeLinejoin="round" />
             {pips.map(([u, v]) => {
               const [x, y] = at(u, v);
               return <Ellipse key={`${u}-${v}`} cx={x} cy={y} rx={3.8} ry={3.6} fill={pip} />;
@@ -365,73 +391,272 @@ export function BoardStage({ width, showDice = true }: BoardStageProps) {
   );
 }
 
-const LINEUP_WIDTH = 400;
-const LINEUP_HEIGHT = 250;
+export const SPLASH_ARENA_ASPECT = VIEW_HEIGHT / VIEW_WIDTH;
 
-export const PAWN_LINEUP_ASPECT = LINEUP_HEIGHT / LINEUP_WIDTH;
+const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
 
-/** A board seen from low down, running off the bottom of the screen, so the pawns tower over it. */
-const LOW_BOARD: BoardGeometry = { farY: 120, nearY: 330, farLeft: 70, farRight: 330, nearLeft: -150, nearRight: 550 };
-
-/** Pawns side by side across the front of the board: outer ones nearer and bigger. */
-const LINEUP: readonly { color: PlayerColor; x: number; y: number; scale: number }[] = [
-  { color: 'blue', x: 152, y: 150, scale: 1.55 },
-  { color: 'yellow', x: 248, y: 150, scale: 1.55 },
-  { color: 'red', x: 86, y: 196, scale: 2 },
-  { color: 'green', x: 314, y: 196, scale: 2 },
+/** Pawns on the splash board: back ones first so the near ones overlap them; `order` is when each lands and hops. */
+const SPLASH_PAWNS: readonly { color: PlayerColor; col: number; row: number; scale: number; order: number }[] = [
+  { color: 'blue', col: 2.6, row: 2.4, scale: 1.45, order: 1 },
+  { color: 'yellow', col: 12.4, row: 2.4, scale: 1.45, order: 2 },
+  { color: 'red', col: 2.4, row: 12.4, scale: 1.95, order: 0 },
+  { color: 'green', col: 12.6, row: 12.4, scale: 1.95, order: 3 },
 ];
 
-export function PawnLineup({ width }: { width: number }) {
-  const colors = useBoardColors();
-  const { pawnShades, goldPale, goldLight, gold, ink, shine } = colors;
-  const projector = projectorFor(LOW_BOARD);
-  const height = width * PAWN_LINEUP_ASPECT;
+/** Splash timeline (ms): the board rises, pawns drop in one by one, then the die falls in on top. */
+const ARENA_RISE_MS = 250;
+const PAWN_DROP_START_MS = 650;
+const PAWN_DROP_GAP_MS = 170;
+const PAWN_DROP_MS = 520;
+const DIE_DROP_START_MS = 1350;
+/** After landing, the pawns take turns hopping, one after another, round and round. */
+const HOP_GAP_MS = 330;
+const HOP_REST_MS = 700;
 
+/** Approximate perimeter of an ellipse (Ramanujan), for dashes that run around it. */
+function ellipsePerimeter(rx: number, ry: number): number {
+  return Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+}
+
+/** A streak of gold light racing round an ellipse, like a comet; drawn inside an SVG. */
+function LightRing({ cx, cy, rx, ry, tilt = 0, color, width, periodMs, reverse = false, share = 0.22 }: {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  tilt?: number;
+  color: string;
+  width: number;
+  periodMs: number;
+  reverse?: boolean;
+  /** How much of the ring the streak covers. */
+  share?: number;
+}) {
+  const perimeter = ellipsePerimeter(rx, ry);
+  const offset = useSharedValue(0);
+  useEffect(() => {
+    offset.set(withRepeat(withTiming(reverse ? perimeter : -perimeter, { duration: periodMs, easing: Easing.linear }), -1));
+  }, [offset, perimeter, periodMs, reverse]);
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: offset.get() }));
   return (
-    <Animated.View entering={enter.fadeUp(3)} style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={width} height={height} viewBox={`0 0 ${LINEUP_WIDTH} ${LINEUP_HEIGHT}`}>
-        <Defs>
-          <PawnGradients idPrefix="lineup" shades={pawnShades} />
-          <RadialGradient id="lineup-glow" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={goldLight} stopOpacity={0.6} />
-            <Stop offset="0.5" stopColor={gold} stopOpacity={0.18} />
-            <Stop offset="1" stopColor={gold} stopOpacity={0} />
-          </RadialGradient>
-          <LinearGradient id="lineup-beam" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={goldLight} stopOpacity={0} />
-            <Stop offset="0.6" stopColor={goldLight} stopOpacity={0.35} />
-            <Stop offset="1" stopColor={goldPale} stopOpacity={0.05} />
-          </LinearGradient>
-          <LinearGradient id="lineup-fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={ink} stopOpacity={0.55} />
-            <Stop offset="0.35" stopColor={ink} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
+    <G transform={`rotate(${tilt} ${cx} ${cy})`}>
+      <Ellipse cx={cx} cy={cy} rx={rx} ry={ry} stroke={color} strokeWidth={width * 0.35} fill="none" opacity={0.25} />
+      <AnimatedEllipse
+        cx={cx}
+        cy={cy}
+        rx={rx}
+        ry={ry}
+        stroke={color}
+        strokeWidth={width}
+        strokeLinecap="round"
+        fill="none"
+        strokeDasharray={[perimeter * share, perimeter * (1 - share)]}
+        animatedProps={animatedProps}
+      />
+    </G>
+  );
+}
 
-        <G opacity={0.92}>
-          <BoardSurface projector={projector} colors={colors} rimWidth={2.5} />
-        </G>
-        {/* Darken the far edge so the board melts into the hall, then light the centre. */}
-        <Polygon points={projector.quad(0, 0, GRID, GRID)} fill="url(#lineup-fade)" />
-        <Ellipse cx={200} cy={150} rx={190} ry={80} fill="url(#lineup-glow)" />
+/** One crowned pawn that drops onto the board, then hops when its turn comes round. */
+function SplashPawn({ color, scale, order, left, top, unit, colors }: {
+  color: PlayerColor;
+  scale: number;
+  order: number;
+  left: number;
+  top: number;
+  unit: number;
+  colors: BoardColors;
+}) {
+  const { pawnShades, gold, goldDeep, goldPale, ink, shine } = colors;
+  const width = 44 * scale * unit;
+  const height = 62 * scale * unit;
+  const drop = useSharedValue(1);
+  const hop = useSharedValue(0);
+  const ripple = useSharedValue(0);
+  useEffect(() => {
+    const landAt = PAWN_DROP_START_MS + order * PAWN_DROP_GAP_MS;
+    drop.set(withDelay(landAt, withTiming(0, { duration: PAWN_DROP_MS, easing: Easing.bounce })));
+    ripple.set(withDelay(landAt + PAWN_DROP_MS * 0.45, withTiming(1, { duration: 700, easing: Easing.out(Easing.quad) })));
+    const loopStart = DIE_DROP_START_MS + 900;
+    hop.set(
+      withDelay(
+        loopStart,
+        withRepeat(
+          withSequence(
+            withDelay(order * HOP_GAP_MS, withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) })),
+            withTiming(0, { duration: 320, easing: Easing.bounce }),
+            withDelay((3 - order) * HOP_GAP_MS + HOP_REST_MS, withTiming(0, { duration: 0 })),
+          ),
+          -1,
+        ),
+      ),
+    );
+  }, [drop, hop, ripple, order]);
+  const pawnStyle = useAnimatedStyle(() => ({
+    opacity: drop.get() > 0.98 ? 0 : 1,
+    transform: [
+      { translateY: -drop.get() * height * 2.4 - hop.get() * height * 0.22 },
+      // A little squash as it lands from a hop.
+      { scaleY: 1 - Math.max(0, 0.08 - hop.get() * 0.4) * (hop.get() > 0 ? 1 : 0) },
+    ],
+  }));
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: ripple.get() > 0 ? 1 - ripple.get() : 0,
+    transform: [{ scale: 0.4 + ripple.get() * 1.4 }],
+  }));
+  const idPrefix = `splash-${color}`;
+  return (
+    <>
+      <Animated.View pointerEvents="none" className="absolute" style={[{ left: left - width * 0.6, top: top - width * 0.18, width: width * 1.2, height: width * 0.36 }, rippleStyle]}>
+        <Svg width="100%" height="100%" viewBox="0 0 120 36">
+          <Ellipse cx={60} cy={18} rx={56} ry={15} stroke={goldPale} strokeWidth={3} fill="none" />
+        </Svg>
+      </Animated.View>
+      <Animated.View pointerEvents="none" className="absolute" style={[{ left: left - width / 2, top: top - (58 / 62) * height, width, height }, pawnStyle]}>
+        <Svg width={width} height={height} viewBox="-22 -58 44 62">
+          <Defs>
+            <PawnGradients idPrefix={idPrefix} shades={pawnShades} bright />
+          </Defs>
+          <Pawn idPrefix={idPrefix} color={color} x={0} y={0} scale={1} ink={ink} shine={shine} />
+          {/* A small gold crown on the pawn's body. */}
+          <Path d="M-4.6 -16.5 L-5.6 -23 L-2.6 -20.4 L0 -24.6 L2.6 -20.4 L5.6 -23 L4.6 -16.5 Z" fill={gold} stroke={goldDeep} strokeWidth={0.6} strokeLinejoin="round" />
+          <Circle cx={0} cy={-24.8} r={0.9} fill={goldPale} />
+        </Svg>
+      </Animated.View>
+    </>
+  );
+}
 
-        <Polygon points="180,0 220,0 300,250 100,250" fill="url(#lineup-beam)" />
-
-        {/* Reflections first, so the pawns draw over them. */}
-        {LINEUP.map(({ color, x, y, scale }) => (
-          <G key={`reflection-${color}`} opacity={0.2} transform={`translate(0 ${y * 2 + 4}) scale(1 -1)`}>
-            <Pawn idPrefix="lineup" color={color} x={x} y={y} scale={scale} ink={ink} shine={shine} />
-          </G>
-        ))}
-        {LINEUP.map(({ color, x, y, scale }) => (
-          <Pawn key={color} idPrefix="lineup" color={color} x={x} y={y} scale={scale} ink={ink} shine={shine} />
-        ))}
-
-        {[[26, 120], [380, 110], [200, 128], [120, 236], [292, 240]].map(([x, y]) => (
-          <Twinkle key={`${x}-${y}`} x={x} y={y} color={goldPale} size={5} />
-        ))}
+/** A four-point sparkle that keeps fading in and out. */
+function SplashTwinkle({ x, y, size, delay, color }: { x: number; y: number; size: number; delay: number; color: string }) {
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    glow.set(withDelay(delay, withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0.15, { duration: 900 })), -1)));
+  }, [glow, delay]);
+  const style = useAnimatedStyle(() => ({ opacity: glow.get(), transform: [{ scale: 0.6 + glow.get() * 0.5 }, { rotate: `${glow.get() * 45}deg` }] }));
+  const k = size * 0.27;
+  return (
+    <Animated.View pointerEvents="none" className="absolute" style={[{ left: x - size, top: y - size, width: size * 2, height: size * 2 }, style]}>
+      <Svg width={size * 2} height={size * 2} viewBox={`${-size} ${-size} ${size * 2} ${size * 2}`}>
+        <Path d={`M0 ${-size} L${k} ${-k} L${size} 0 L${k} ${k} L0 ${size} L${-k} ${k} L${-size} 0 L${-k} ${-k} Z`} fill={color} />
       </Svg>
     </Animated.View>
+  );
+}
+
+/**
+ * The splash hero: a gold-rimmed board rises into place, four crowned pawns drop onto their corners one
+ * by one and then take turns hopping, while a die falls in and keeps rolling above them inside streaks of
+ * gold light that race round it and the board.
+ */
+export function SplashArena({ width }: { width: number }) {
+  const colors = useBoardColors();
+  const { goldPale, goldLight, gold, goldDark, goldDeep, stone, stoneDark } = colors;
+  const projector = projectorFor(BOARD);
+  const { project } = projector;
+  const near = { left: project(0, GRID), right: project(GRID, GRID) };
+  const unit = width / VIEW_WIDTH;
+  const height = width * SPLASH_ARENA_ASPECT;
+  const dieSize = width * 0.3;
+
+  const rise = useSharedValue(0);
+  const dieDrop = useSharedValue(1);
+  const dieRoll = useSharedValue(0);
+  const dieBob = useSharedValue(0);
+  useEffect(() => {
+    rise.set(withDelay(ARENA_RISE_MS, withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) })));
+    dieDrop.set(withDelay(DIE_DROP_START_MS, withTiming(0, { duration: 650, easing: Easing.bounce })));
+    // Every so often the die gives a full roll, then floats on.
+    dieRoll.set(
+      withDelay(
+        DIE_DROP_START_MS + 200,
+        withRepeat(withSequence(withTiming(1, { duration: 750, easing: Easing.out(Easing.cubic) }), withDelay(1100, withTiming(0, { duration: 0 }))), -1),
+      ),
+    );
+    dieBob.set(withDelay(DIE_DROP_START_MS + 650, withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), -1, true)));
+  }, [rise, dieDrop, dieRoll, dieBob]);
+
+  const boardStyle = useAnimatedStyle(() => ({ opacity: rise.get(), transform: [{ translateY: (1 - rise.get()) * height * 0.35 }] }));
+  const dieStyle = useAnimatedStyle(() => {
+    const roll = dieRoll.get();
+    // Squashes a little at the start of a roll and stretches back as it spins.
+    const squash = 1 - Math.sin(roll * Math.PI) * 0.12;
+    return {
+      opacity: dieDrop.get() > 0.98 ? 0 : 1,
+      transform: [
+        { translateY: -dieDrop.get() * height * 1.4 - dieBob.get() * 8 * unit },
+        { rotate: `${roll * 360 - 8}deg` },
+        { scaleX: 2 - squash },
+        { scaleY: squash },
+      ],
+    };
+  });
+
+  return (
+    <View style={{ width, height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[{ width, height }, boardStyle]}>
+        <Svg width={width} height={height} viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}>
+          <Defs>
+            <RadialGradient id="splash-glow" cx="50%" cy="50%" r="50%">
+              <Stop offset="0" stopColor={goldLight} stopOpacity={0.5} />
+              <Stop offset="0.6" stopColor={gold} stopOpacity={0.1} />
+              <Stop offset="1" stopColor={gold} stopOpacity={0} />
+            </RadialGradient>
+            <LinearGradient id="splash-rim" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={goldLight} />
+              <Stop offset="0.45" stopColor={gold} />
+              <Stop offset="1" stopColor={goldDeep} />
+            </LinearGradient>
+            <LinearGradient id="splash-top" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={stoneDark} />
+              <Stop offset="1" stopColor={stone} />
+            </LinearGradient>
+          </Defs>
+          <Ellipse cx={200} cy={140} rx={200} ry={100} fill="url(#splash-glow)" />
+          <Path
+            d={`M${PEDESTAL.cx - PEDESTAL.rx} ${PEDESTAL.cy} V${PEDESTAL.cy + PEDESTAL.depth} A${PEDESTAL.rx} ${PEDESTAL.ry} 0 0 0 ${PEDESTAL.cx + PEDESTAL.rx} ${PEDESTAL.cy + PEDESTAL.depth} V${PEDESTAL.cy} Z`}
+            fill="url(#splash-rim)"
+          />
+          <Ellipse cx={PEDESTAL.cx} cy={PEDESTAL.cy} rx={PEDESTAL.rx} ry={PEDESTAL.ry} fill="url(#splash-top)" stroke={goldLight} strokeWidth={2.5} />
+          <Ellipse cx={PEDESTAL.cx} cy={PEDESTAL.cy} rx={PEDESTAL.rx - 8} ry={PEDESTAL.ry - 6} fill="none" stroke={goldDark} strokeWidth={1} opacity={0.8} />
+          <Polygon
+            points={`${near.left.x},${near.left.y} ${near.right.x},${near.right.y} ${near.right.x},${near.right.y + BOARD_THICKNESS} ${near.left.x},${near.left.y + BOARD_THICKNESS}`}
+            fill={goldDark}
+          />
+          <BoardSurface projector={projector} colors={colors} />
+          {/* Gold light racing round the board, two streaks going opposite ways. */}
+          <LightRing cx={200} cy={150} rx={196} ry={64} color={goldLight} width={3} periodMs={2600} />
+          <LightRing cx={200} cy={150} rx={184} ry={56} color={goldPale} width={2} periodMs={3400} reverse share={0.16} />
+        </Svg>
+
+        {SPLASH_PAWNS.map(({ color, col, row, scale, order }) => {
+          const { x, y } = project(col, row);
+          return <SplashPawn key={color} color={color} scale={scale} order={order} left={x * unit} top={y * unit} unit={unit} colors={colors} />;
+        })}
+      </Animated.View>
+
+      {/* The die, with its own ring of light, hovering over the middle of the board. */}
+      <Animated.View pointerEvents="none" className="absolute self-center" style={[{ top: -dieSize * 0.42, width: dieSize, height: dieSize }, dieStyle]}>
+        <DieArt idPrefix="splash-die" />
+      </Animated.View>
+      <View pointerEvents="none" className="absolute self-center" style={{ top: -dieSize * 0.42, width: dieSize * 1.6, height: dieSize }}>
+        <Svg width="100%" height="100%" viewBox="0 0 192 120">
+          <LightRing cx={96} cy={70} rx={88} ry={20} tilt={-10} color={goldLight} width={2.6} periodMs={1700} share={0.3} />
+        </Svg>
+      </View>
+
+      {[
+        [0.08, 0.3, 6, 0],
+        [0.92, 0.26, 7, 400],
+        [0.2, 0.08, 5, 800],
+        [0.8, 0.1, 5, 1200],
+        [0.5, 0.95, 6, 600],
+        [0.04, 0.75, 5, 1000],
+        [0.96, 0.72, 5, 200],
+      ].map(([x, y, size, delay]) => (
+        <SplashTwinkle key={`${x}-${y}`} x={x * width} y={y * height} size={size * unit * 1.6} delay={delay} color={goldPale} />
+      ))}
+    </View>
   );
 }
 

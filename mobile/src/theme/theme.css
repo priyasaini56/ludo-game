@@ -264,3 +264,20 @@
 @utility bg-gradient-victory-second {
   @apply bg-linear-to-r from-navy-light via-navy to-navy-deep;
 }
+
+/* Profile: coloured stat tiles and menu cards (teal, purple, crimson, blue). */
+@utility bg-gradient-profile-teal {
+  @apply bg-linear-to-br from-night-glow via-night-mid to-night-deep;
+}
+
+@utility bg-gradient-profile-purple {
+  @apply bg-linear-to-br from-royal via-royal-dark to-night-deep;
+}
+
+@utility bg-gradient-profile-crimson {
+  @apply bg-linear-to-br from-burgundy-light via-burgundy to-burgundy-dark;
+}
+
+@utility bg-gradient-profile-blue {
+  @apply bg-linear-to-br from-navy-light via-navy to-night-deep;
+}

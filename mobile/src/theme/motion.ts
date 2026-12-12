@@ -12,7 +12,8 @@ export const duration = {
   /** One hop of a token walking cell by cell. */
   tokenStep: 150,
   ambient: 9000,
-  splash: 3200,
+  /** Long enough for the splash animation to play through: pawns land, the die drops and they start hopping. */
+  splash: 4200,
 } as const;
 
 /** Animations ease to a stop on a timer; the app uses no spring (bouncy) motion. */

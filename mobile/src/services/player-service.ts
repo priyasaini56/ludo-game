@@ -277,6 +277,31 @@ export async function fetchHistory(filter: HistoryFilter, page: number): Promise
   return { results, total: count ?? results.length };
 }
 
+/** How many of the most recent games to look through for the current win streak. */
+const STREAK_LOOKBACK = 100;
+
+/**
+ * Wins in a row, counting back from the latest game. Pass & Play games (no "you") are skipped; a loss or
+ * leaving a game ends the streak.
+ */
+export async function fetchWinStreak(): Promise<number> {
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .from('game_results')
+    .select('outcome')
+    .eq('user_id', user.id)
+    .neq('outcome', 'played')
+    .order('played_at', { ascending: false })
+    .limit(STREAK_LOOKBACK);
+  if (error) failWith(error);
+  let streak = 0;
+  for (const row of data ?? []) {
+    if (!isRecord(row) || row.outcome !== 'won') break;
+    streak++;
+  }
+  return streak;
+}
+
 /** Safe to call twice for one game: the database rejects the duplicate and the totals stay unchanged. */
 async function saveMatchResult(game: LudoGame, myColor: string | undefined, match: MatchInfo, left = false): Promise<void> {
   const user = await requireUser();

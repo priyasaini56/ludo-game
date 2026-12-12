@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, CircleAlert, type Luci
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Switch, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import Svg, { Defs, G, LinearGradient as SvgLinearGradient, Path, Stop } from 'react-native-svg';
 
 import { BottomNav, goToTab, type NavTab } from '@/components/common/bottom-nav';
 import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
@@ -17,6 +18,40 @@ import { enter, pressScale } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
 
+/** A small gold laurel sprig curling up beside a title; `mirror` for the right-hand side. */
+function LaurelSprig({ mirror = false }: { mirror?: boolean }) {
+  const [light, dark, deep] = useThemeColors(['--color-gold-light', '--color-gold-dark', '--color-gold-deep']);
+  const leaves = [
+    [17, 26, 210],
+    [12, 19, 200],
+    [9, 11, 190],
+  ] as const;
+  return (
+    <Svg width={24} height={32} viewBox="0 0 24 32" style={mirror ? { transform: [{ scaleX: -1 }] } : undefined}>
+      <Defs>
+        <SvgLinearGradient id="title-sprig" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="1" stopColor={dark} />
+        </SvgLinearGradient>
+      </Defs>
+      <Path d="M22 31 C12 27 7 18 9 4" stroke={dark} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+      {leaves.map(([x, y, angle]) => (
+        <G key={y}>
+          <G transform={`translate(${x} ${y}) rotate(${angle})`}>
+            <Path d="M0 0 C3 -4 8 -4 11 0 C8 4 3 4 0 0 Z" fill="url(#title-sprig)" stroke={deep} strokeWidth={0.5} />
+          </G>
+          <G transform={`translate(${x} ${y}) rotate(${angle + 100})`}>
+            <Path d="M0 0 C3 -4 8 -4 11 0 C8 4 3 4 0 0 Z" fill="url(#title-sprig)" stroke={deep} strokeWidth={0.5} />
+          </G>
+        </G>
+      ))}
+      <G transform="translate(9 4) rotate(-80)">
+        <Path d="M0 0 C3 -4 8 -4 11 0 C8 4 3 4 0 0 Z" fill="url(#title-sprig)" stroke={deep} strokeWidth={0.5} />
+      </G>
+    </Svg>
+  );
+}
+
 export interface PlayerPageProps {
   title: string;
   children: ReactNode;
@@ -28,6 +63,8 @@ export interface PlayerPageProps {
   logo?: boolean;
   titleIcon?: LucideIcon;
   subtitle?: string;
+  /** The title in the gold fancy font between two laurel sprigs. */
+  ornate?: boolean;
 }
 
 function goBack() {
@@ -137,14 +174,16 @@ export function RewardPopup({ reward, onClose }: { reward: ClaimedReward | null;
   );
 }
 
-export function PlayerPage({ title, children, tab, headerRight, scroll = true, logo = false, titleIcon: TitleIcon, subtitle }: PlayerPageProps) {
+export function PlayerPage({ title, children, tab, headerRight, scroll = true, logo = false, titleIcon: TitleIcon, subtitle, ornate = false }: PlayerPageProps) {
   const gold = useThemeColor('--color-gold-light');
   const titleRow = (
     <View className="flex-row items-center justify-center gap-2">
+      {ornate && <LaurelSprig />}
       {TitleIcon && <TitleIcon size={26} color={gold} fill={gold} fillOpacity={0.2} strokeWidth={2} />}
-      <AppText variant="pageTitle" tone="heading" align="center" numberOfLines={1} raised accessibilityRole="header">
+      <AppText variant={ornate ? 'fancyTitle' : 'pageTitle'} tone="heading" align="center" numberOfLines={1} raised accessibilityRole="header">
         {title}
       </AppText>
+      {ornate && <LaurelSprig mirror />}
     </View>
   );
   return (
