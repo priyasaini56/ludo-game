@@ -31,12 +31,15 @@ import {
   LAST_TRACK_POSITION,
   legalMoves,
   playerProgress,
+  sameSide,
+  sharesTurns,
   stepsJustWalked,
   TOKENS_PER_PLAYER,
   trackCell,
   YARD,
   type LudoGame,
   type LudoPlayer,
+  type TokenRef,
 } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReaction } from '@/hooks/use-online-ludo-game';
@@ -197,6 +200,8 @@ const PLAYER_DOT: Record<PlayerColor, string> = {
 interface RaceStanding {
   player: LudoPlayer;
   progress: number;
+  /** Multi-Color Mode: the same person's second colour, raced together with `player` as one entry. */
+  partner?: LudoPlayer;
 }
 
 interface RaceState {
@@ -207,8 +212,22 @@ interface RaceState {
   best: number;
 }
 
+/**
+ * Everyone in the race: one entry per colour, or in Multi-Color Mode one per person, their progress
+ * being both colours together.
+ */
+function raceEntries(game: LudoGame): RaceStanding[] {
+  if (!sharesTurns(game)) return game.players.map((player) => ({ player, progress: playerProgress(player) }));
+  return game.players.flatMap((player, index) => {
+    if (game.players.findIndex((other) => sameSide(other, player)) !== index) return [];
+    const side = game.players.filter((other) => sameSide(other, player));
+    const progress = side.reduce((sum, member) => sum + playerProgress(member), 0) / side.length;
+    return [{ player, progress, partner: side.find((member) => member !== player) }];
+  });
+}
+
 function raceState(game: LudoGame): RaceState {
-  const standings = game.players.map((player) => ({ player, progress: playerProgress(player) })).sort((a, b) => a.progress - b.progress);
+  const standings = raceEntries(game).sort((a, b) => a.progress - b.progress);
   const top = standings[standings.length - 1];
   const tied = standings.filter((standing) => standing.progress === top.progress).length > 1;
   return { standings, leader: top.progress > 0 && !tied ? top : null, best: top.progress };
@@ -247,6 +266,11 @@ function RacePin({ standing, trackWidth, leading, isYou }: {
         leading ? 'border-gold-pale shadow-glow-gold' : 'border-night-deep',
       )}
       style={[{ top: RACE_PIN_TOP, width: RACE_PIN_SIZE, height: RACE_PIN_SIZE }, style]}>
+      {standing.partner && (
+        <View pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-full">
+          <View className={cn('absolute inset-y-0 right-0 w-1/2', PLAYER_DOT[standing.partner.color])} />
+        </View>
+      )}
       {leading && (
         <View className="absolute" style={{ top: -RACE_CROWN_SIZE - 2, left: (RACE_PIN_SIZE - 4 - RACE_CROWN_SIZE) / 2 }}>
           <Crown size={RACE_CROWN_SIZE} color={gold} fill={gold} />
@@ -258,6 +282,8 @@ function RacePin({ standing, trackWidth, leading, isYou }: {
 }
 
 function RaceBar({ race, myColor }: { race: RaceState; myColor: PlayerColor | undefined }) {
+  const everyone = { players: race.standings.map((standing) => standing.player) };
+  const mine = (color: PlayerColor) => isMine(everyone, color, myColor);
   const gold = useThemeColor('--color-gold-light');
   const trackWidth = useSharedValue(0);
   const best = useSharedValue(race.best);
@@ -287,7 +313,7 @@ function RaceBar({ race, myColor }: { race: RaceState; myColor: PlayerColor | un
             standing={standing}
             trackWidth={trackWidth}
             leading={standing === leader}
-            isYou={standing.player.color === myColor}
+            isYou={mine(standing.player.color)}
           />
         ))}
       </View>
@@ -296,7 +322,7 @@ function RaceBar({ race, myColor }: { race: RaceState; myColor: PlayerColor | un
           <>
             <Crown size={12} color={gold} fill={gold} />
             <AppText variant="caption" tone={leader.player.color} numberOfLines={1} className="shrink">
-              {leader.player.color === myColor ? 'You lead' : `${leader.player.name} leads`}
+              {mine(leader.player.color) ? 'You lead' : `${leader.player.name} leads`}
             </AppText>
           </>
         ) : (
@@ -313,7 +339,7 @@ function VictoryRace({ game, myColor, modeLabel, clock }: { game: LudoGame; myCo
   const gold = useThemeColor('--color-gold-light');
   const race = raceState(game);
   const lead = race.leader
-    ? `${race.leader.player.color === myColor ? 'You lead' : `${race.leader.player.name} leads`}.`
+    ? `${isMine(game, race.leader.player.color, myColor) ? 'You lead' : `${race.leader.player.name} leads`}.`
     : 'Nobody leads yet.';
   return (
     <View
@@ -342,11 +368,11 @@ function VictoryRace({ game, myColor, modeLabel, clock }: { game: LudoGame; myCo
 }
 
 function motivation(game: LudoGame, myColor: PlayerColor | undefined): string {
-  const standings = game.players.map((player) => ({ player, progress: playerProgress(player) })).sort((a, b) => b.progress - a.progress);
+  const standings = raceEntries(game).sort((a, b) => b.progress - a.progress);
   const [leader, second] = standings;
   if (leader.progress === 0) return 'The race is on. Roll a 6 to break out!';
   const neckAndNeck = second !== undefined && leader.progress - second.progress < 0.04;
-  const me = myColor ? standings.find((standing) => standing.player.color === myColor) : undefined;
+  const me = myColor ? standings.find((standing) => isMine(game, standing.player.color, myColor)) : undefined;
   if (me) {
     if (me.progress >= 0.8) return 'Almost there. Victory is calling!';
     if (neckAndNeck && (me === leader || me === second)) return 'Neck and neck. Every roll counts!';
@@ -365,9 +391,19 @@ interface Moment {
   subtitle: string;
 }
 
+/** A colour the person holding this phone plays: their own, and in Multi-Color Mode their second colour too. */
+function isMine(game: Pick<LudoGame, 'players'>, color: PlayerColor, myColor: PlayerColor | undefined): boolean {
+  if (myColor === undefined) return false;
+  if (color === myColor) return true;
+  if (!sharesTurns(game)) return false;
+  const me = game.players.find((player) => player.color === myColor);
+  const other = game.players.find((player) => player.color === color);
+  return me !== undefined && other !== undefined && sameSide(me, other);
+}
+
 /** "You" for the player holding this phone, their name for everyone else (Pass & Play always uses names). */
 function nameFor(game: LudoGame, color: PlayerColor, myColor: PlayerColor | undefined): string {
-  if (color === myColor) return 'You';
+  if (isMine(game, color, myColor)) return 'You';
   return game.players.find((player) => player.color === color)?.name ?? color;
 }
 
@@ -435,7 +471,7 @@ function momentFor(game: LudoGame, myColor: PlayerColor | undefined): Moment | n
   const nth = <T,>(lines: readonly T[]) => lines[game.actionCount % lines.length];
   const about = (kind: MomentKind, lines: readonly MomentLine[], color: PlayerColor): Moment => {
     const [title, mine, theirs] = nth(lines);
-    return { kind, title, subtitle: color === myColor ? mine : fill(theirs, { name: name(color) }) };
+    return { kind, title, subtitle: isMine(game, color, myColor) ? mine : fill(theirs, { name: name(color) }) };
   };
   const event = game.event;
 
@@ -446,7 +482,7 @@ function momentFor(game: LudoGame, myColor: PlayerColor | undefined): Moment | n
   }
   if (event?.type === 'capture') {
     const [title, mine, hit, theirs] = nth(CAPTURE_LINES);
-    const text = event.by === myColor ? mine : event.victim === myColor ? hit : theirs;
+    const text = isMine(game, event.by, myColor) ? mine : isMine(game, event.victim, myColor) ? hit : theirs;
     return { kind: 'capture', title, subtitle: fill(text, { by: name(event.by), victim: name(event.victim) }) };
   }
   if (event?.type === 'three-sixes') return about('oops', THREE_SIXES_LINES, event.color);
@@ -602,18 +638,18 @@ function MomentBurst({ moment, delayMs, size }: { moment: Moment; delayMs: numbe
 }
 
 /** If every movable token would make the same move (or only one can move), that is the one to play. */
-function onlyChoice(game: LudoGame, movable: readonly number[]): number | null {
+function onlyChoice(game: LudoGame, movable: readonly TokenRef[]): TokenRef | null {
   if (movable.length === 0) return null;
-  const tokens = currentPlayer(game).tokens;
-  return new Set(movable.map((index) => tokens[index])).size === 1 ? movable[0] : null;
+  const spot = ({ color, tokenIndex }: TokenRef) => `${color}:${game.players.find((player) => player.color === color)?.tokens[tokenIndex]}`;
+  return new Set(movable.map(spot)).size === 1 ? movable[0] : null;
 }
 
 function eventMessage(game: LudoGame, myColor: PlayerColor | undefined): string | null {
   const name = (color: PlayerColor) => nameFor(game, color, myColor);
-  const tokenOf = (color: PlayerColor) => (color === myColor ? 'your' : `${name(color)}'s`);
+  const tokenOf = (color: PlayerColor) => (isMine(game, color, myColor) ? 'your' : `${name(color)}'s`);
   const event = game.event;
   if (!event) return null;
-  const mine = 'color' in event && event.color === myColor;
+  const mine = 'color' in event && isMine(game, event.color, myColor);
   switch (event.type) {
     case 'capture':
       return `${name(event.by)} captured ${tokenOf(event.victim)} token!`;
@@ -819,8 +855,13 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   }, []);
 
   const player = currentPlayer(game);
-  // In Pass & Play everyone shares this phone, so any human turn is "ours".
-  const isMyTurn = myColor === undefined ? player.kind === 'human' : player.color === myColor;
+  // In Pass & Play everyone shares this phone, so any human turn is "ours". In Multi-Color Mode our second colour's
+  // turn is ours too; in Team Up our partner is someone else (another user id), so their turn isn't.
+  const me = myColor === undefined ? undefined : game.players.find((candidate) => candidate.color === myColor);
+  const isMyTurn =
+    myColor === undefined
+      ? player.kind === 'human'
+      : me !== undefined && sameSide(player, me) && player.kind === me.kind && player.userId === me.userId;
   const movable = controller.canAct ? legalMoves(game) : [];
   // The board takes all the room left between the race panel and the bottom dock, minus a badge row above and below.
   const boardSize = Math.floor(Math.min(boardArea.width, boardArea.height - 2 * (BADGE_ROW_HEIGHT + BADGE_ROW_GAP), MAX_BOARD_SIZE));
@@ -840,8 +881,8 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   const badge = (color: PlayerColor) => (
     <PlayerBadge
       player={byColor(color)}
-      active={game.phase !== 'finished' && player.color === color}
-      isYou={myColor === color}
+      active={game.phase !== 'finished' && (player.color === color || (sharesTurns(game) && sameSide(player, byColor(color) ?? player)))}
+      isYou={isMine(game, color, myColor)}
       away={isAway(byColor(color)?.userId)}
     />
   );

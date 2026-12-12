@@ -37,15 +37,21 @@ function LocalMatch({ config }: { config: LocalMatchConfig }) {
   const { restart, ...controller } = useLocalLudoGame(config.players, config.difficulty);
   const human = config.players.filter((player) => player.kind === 'human');
   const vsAi = human.length < config.players.length;
+  const multiColor = config.players.some((player) => player.team !== undefined);
   const difficulty = `${config.difficulty.charAt(0).toUpperCase()}${config.difficulty.slice(1)}`;
-  const modeLabel = vsAi ? `Vs AI · ${difficulty}` : 'Pass & Play';
+  const modeLabel = multiColor ? (vsAi ? `Multi-Color · Vs AI · ${difficulty}` : 'Multi-Color · Pass & Play') : vsAi ? `Vs AI · ${difficulty}` : 'Pass & Play';
   const bots = config.players.length - human.length;
+  // Multi-Color games are saved under the existing modes, so match history and rewards work unchanged.
   const match = useMemo<MatchInfo>(
     () =>
-      vsAi
-        ? { mode: 'with_ai', detail: `${bots} AI · ${difficulty}` }
-        : { mode: 'pass_and_play', detail: `${config.players.length} Players`, rewardColor: config.players[0]?.color },
-    [vsAi, bots, difficulty, config.players],
+      multiColor
+        ? vsAi
+          ? { mode: 'with_ai', detail: `Multi-Color 2 vs 2 · ${difficulty}` }
+          : { mode: 'pass_and_play', detail: 'Multi-Color 2 vs 2', rewardColor: config.players[0]?.color }
+        : vsAi
+          ? { mode: 'with_ai', detail: `${bots} AI · ${difficulty}` }
+          : { mode: 'pass_and_play', detail: `${config.players.length} Players`, rewardColor: config.players[0]?.color },
+    [multiColor, vsAi, bots, difficulty, config.players],
   );
 
   return (

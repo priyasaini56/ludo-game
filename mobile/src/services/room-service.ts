@@ -2,12 +2,21 @@
 import type { PostgrestError, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
-import { createGame, defaultColors, isDiceValue, parseGame, type LudoGame } from '@/game/ludo-rules';
+import { createGame, defaultColors, isDiceValue, parseGame, type LudoGame, type PlayerSetup } from '@/game/ludo-rules';
 import { restoreSession, type User } from '@/services/auth-service';
 import { supabase } from '@/services/supabase-client';
 import { PLAYER_COLORS, REACTION_EMOJIS, type DiceValue, type PlayerColor, type Reaction } from '@/types/game';
 
 export type RoomStatus = 'waiting' | 'playing' | 'finished';
+/** 'team' is Team Up: four players, 2 vs 2. 'multi' is Multi-Color online: two players, two colours each. */
+export type RoomMode = 'classic' | 'team' | 'multi';
+/** 0 is Team A, 1 is Team B. */
+export type Team = 0 | 1;
+
+/** Team A plays red and blue, Team B green and yellow. */
+export const TEAM_COLORS: Record<Team, readonly [PlayerColor, PlayerColor]> = { 0: ['red', 'blue'], 1: ['green', 'yellow'] };
+export const TEAM_NAMES: Record<Team, string> = { 0: 'Team A', 1: 'Team B' };
+const TEAM_ROOM_SIZE = 4;
 
 export interface Room {
   id: string;
@@ -18,6 +27,61 @@ export interface Room {
   status: RoomStatus;
   game: LudoGame | null;
   version: number;
+  mode: RoomMode;
+  /** Team Up, before the game starts: teams the host (or a joiner, for themself) picked, by user id. */
+  teamPicks: Partial<Record<string, Team>>;
+  /** Multi-Color, before the game starts: the host's two colours. The other player gets the remaining two. */
+  hostColors: readonly [PlayerColor, PlayerColor] | null;
+}
+
+export const MULTI_ROOM_SIZE = 2;
+
+/** Multi-Color rooms keep the host's two colours in `game_state` until the game starts, like Team Up's picks. */
+interface MultiLobby {
+  lobby: 'multi';
+  hostColors: [PlayerColor, PlayerColor];
+}
+
+function parseMultiLobby(value: unknown): MultiLobby | null {
+  if (!isRecord(value) || value.lobby !== 'multi' || !Array.isArray(value.hostColors)) return null;
+  const [first, second] = value.hostColors as unknown[];
+  if (!isPlayerColor(first) || !isPlayerColor(second) || first === second) return null;
+  return { lobby: 'multi', hostColors: [first, second] };
+}
+
+/** Multi-Color: the colours nobody has claimed, i.e. the joiner's two. */
+export function remainingColors(taken: readonly PlayerColor[]): PlayerColor[] {
+  return PLAYER_COLORS.filter((color) => !taken.includes(color));
+}
+
+/**
+ * Team Up rooms keep their team picks in `game_state` until the game starts and replaces them, so
+ * no extra column is needed. `parseGame` rejects this shape, so such a room still has `game: null`.
+ */
+interface TeamLobby {
+  lobby: 'team';
+  teams: Partial<Record<string, Team>>;
+}
+
+function isTeam(value: unknown): value is Team {
+  return value === 0 || value === 1;
+}
+
+function parseTeamLobby(value: unknown): TeamLobby | null {
+  if (!isRecord(value) || value.lobby !== 'team' || !isRecord(value.teams)) return null;
+  const teams: Partial<Record<string, Team>> = {};
+  for (const [userId, team] of Object.entries(value.teams)) if (isTeam(team)) teams[userId] = team;
+  return { lobby: 'team', teams };
+}
+
+/** The team a seat starts on: by seat colour, so the first four to join split 2 vs 2. */
+export function teamOfColor(color: PlayerColor): Team {
+  return TEAM_COLORS[0].includes(color) ? 0 : 1;
+}
+
+/** The host's pick if there is one, otherwise the team of the seat. */
+export function teamOf(room: Pick<Room, 'teamPicks'>, player: Pick<RoomPlayer, 'userId' | 'color'>): Team {
+  return room.teamPicks[player.userId] ?? teamOfColor(player.color);
 }
 
 export interface RoomPlayer {
@@ -61,7 +125,29 @@ function toRoom(row: unknown): Room | null {
   const { id, code, name, host_id, max_players, status, game_state, version } = row;
   if (typeof id !== 'string' || typeof code !== 'string' || typeof name !== 'string' || typeof host_id !== 'string') return null;
   if (typeof max_players !== 'number' || !isRoomStatus(status) || typeof version !== 'number') return null;
-  return { id, code, name, hostId: host_id, maxPlayers: max_players, status, game: parseGame(game_state), version };
+  const game = parseGame(game_state);
+  const teamLobby = parseTeamLobby(game_state);
+  const multiLobby = parseMultiLobby(game_state);
+  return {
+    id,
+    code,
+    name,
+    hostId: host_id,
+    maxPlayers: max_players,
+    status,
+    game,
+    version,
+    mode: multiLobby ? 'multi' : teamLobby ? 'team' : game ? modeOfGame(game) : 'classic',
+    teamPicks: teamLobby?.teams ?? {},
+    hostColors: multiLobby?.hostColors ?? null,
+  };
+}
+
+/** A started game's mode: one person on two colours is Multi-Color; teams of different people are Team Up. */
+function modeOfGame(game: LudoGame): RoomMode {
+  if (!game.players.some((player) => player.team !== undefined)) return 'classic';
+  const userIds = game.players.map((player) => player.userId);
+  return new Set(userIds).size < userIds.length ? 'multi' : 'team';
 }
 
 function toPlayer(row: unknown): RoomPlayer | null {
@@ -111,9 +197,30 @@ export async function fetchPlayers(roomId: string): Promise<RoomPlayer[]> {
   return players.sort((a, b) => PLAYER_COLORS.indexOf(a.color) - PLAYER_COLORS.indexOf(b.color));
 }
 
+/**
+ * What the host chose when creating: their colour in a regular room, their team in Team Up (four
+ * seats), or their two colours in Multi-Color (two seats; the joiner gets the other two).
+ */
+export type RoomSetup =
+  | { mode: 'classic'; color: PlayerColor }
+  | { mode: 'team'; team: Team }
+  | { mode: 'multi'; colors: readonly [PlayerColor, PlayerColor] };
+
+function lobbyFor(setup: RoomSetup, userId: string): TeamLobby | MultiLobby | undefined {
+  if (setup.mode === 'team') return { lobby: 'team', teams: { [userId]: setup.team } };
+  if (setup.mode === 'multi') return { lobby: 'multi', hostColors: [setup.colors[0], setup.colors[1]] };
+  return undefined;
+}
+
 /** A player can host only one open room at a time. */
-export async function createRoom(name: string, maxPlayers: number): Promise<Room> {
+export async function createRoom(name: string, maxPlayers: number, setup: RoomSetup): Promise<Room> {
   const user = await requireUser();
+  if (setup.mode === 'classic' && !isPlayerColor(setup.color)) fail('Choose your token color.');
+  if (setup.mode === 'multi' && (setup.colors.length !== 2 || setup.colors[0] === setup.colors[1])) fail('Choose two different colors.');
+  const lobby = lobbyFor(setup, user.id);
+  if (setup.mode === 'team') maxPlayers = TEAM_ROOM_SIZE;
+  if (setup.mode === 'multi') maxPlayers = MULTI_ROOM_SIZE;
+  const hostSeat = setup.mode === 'classic' ? setup.color : setup.mode === 'multi' ? setup.colors[0] : defaultColors(TEAM_ROOM_SIZE)[0];
   const hosted = await supabase.from('rooms').select('name, code').eq('host_id', user.id).in('status', ['waiting', 'playing']).limit(1).maybeSingle();
   if (hosted.error) failWith(hosted.error);
   if (isRecord(hosted.data) && typeof hosted.data.name === 'string' && typeof hosted.data.code === 'string') {
@@ -122,7 +229,7 @@ export async function createRoom(name: string, maxPlayers: number): Promise<Room
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt++) {
     const { data, error } = await supabase
       .from('rooms')
-      .insert({ code: randomCode(), name: name.trim(), host_id: user.id, max_players: maxPlayers })
+      .insert({ code: randomCode(), name: name.trim(), host_id: user.id, max_players: maxPlayers, ...(lobby && { game_state: lobby }) })
       .select(ROOM_COLUMNS)
       .single();
     if (error?.code === UNIQUE_VIOLATION) continue; // That code is taken: try another.
@@ -130,7 +237,7 @@ export async function createRoom(name: string, maxPlayers: number): Promise<Room
     if (error) failWith(error);
     if (!room) fail();
 
-    const seat = await supabase.from('room_players').insert({ room_id: room.id, user_id: user.id, name: user.name, color: defaultColors(maxPlayers)[0] });
+    const seat = await supabase.from('room_players').insert({ room_id: room.id, user_id: user.id, name: user.name, color: hostSeat });
     if (seat.error) {
       await supabase.from('rooms').delete().eq('id', room.id);
       failWith(seat.error);
@@ -140,26 +247,58 @@ export async function createRoom(name: string, maxPlayers: number): Promise<Room
   return fail('Could not create a room right now. Please try again.');
 }
 
-/** Re-joining a room you already have a seat in is allowed, even after the game started. */
-export async function joinRoom(code: string): Promise<Room> {
+const MODE_NAMES: Record<RoomMode, string> = { classic: 'a regular room', team: 'a Team Up room', multi: 'a Multi-Color room' };
+
+/**
+ * Re-joining a room you already have a seat in is allowed, even after the game started.
+ * From Team Up or Multi-Color the code must be a room of that kind; from Play with Friends any room
+ * can be joined. Team Up: `team` asks for that team, and the host can still move you.
+ * Multi-Color: you get the two colours the host didn't choose.
+ */
+export async function joinRoom(code: string, entry?: { mode: 'team'; team: Team } | { mode: 'multi' }): Promise<Room> {
   const user = await requireUser();
   const { data, error } = await supabase.from('rooms').select(ROOM_COLUMNS).eq('code', normalizeRoomCode(code)).maybeSingle();
   if (error) failWith(error);
   const room = toRoom(data);
   if (!room) return fail('No room has that code. Check it and try again.');
+  if (entry && room.mode !== entry.mode) return fail(`That code is for ${MODE_NAMES[room.mode]}. Join it from the matching mode.`);
 
   const players = await fetchPlayers(room.id);
   if (players.some((player) => player.userId === user.id)) return room;
   if (room.status !== 'waiting') return fail('That game has already started.');
+  if (players.length >= room.maxPlayers) return fail('That room is full.');
 
   const taken = new Set(players.map((player) => player.color));
-  const color = defaultColors(room.maxPlayers).find((seatColor) => !taken.has(seatColor));
+  const free = (seatColor: PlayerColor) => !taken.has(seatColor);
+  const color =
+    room.mode === 'multi'
+      ? remainingColors(room.hostColors ?? []).find(free)
+      : (defaultColors(room.maxPlayers).find(free) ?? PLAYER_COLORS.find(free));
   if (!color) return fail('That room is full.');
+  const teamUp = entry?.mode === 'team' ? entry : undefined;
 
   const seat = await supabase.from('room_players').insert({ room_id: room.id, user_id: user.id, name: user.name, color });
   if (seat.error?.code === UNIQUE_VIOLATION) return fail('Someone just took that seat. Please try again.');
   if (seat.error) failWith(seat.error);
+
+  // Team Up: join the chosen team (or your seat's) if it has space, otherwise the other one, so teams fill 2 vs 2.
+  // You're seated either way, and the host can still move you.
+  if (room.mode === 'team') {
+    const wanted = teamUp?.team ?? teamOfColor(color);
+    const hasSpace = (team: Team) => players.filter((player) => teamOf(room, player) === team).length < TEAM_ROOM_SIZE / 2;
+    const team = hasSpace(wanted) ? wanted : wanted === 0 ? 1 : 0;
+    if (team !== teamOfColor(color)) await setPlayerTeam(room.id, user.id, team).catch(() => undefined);
+  }
   return room;
+}
+
+/** Team Up, before the game starts: puts a player on a team. The waiting room lets only the host do this. */
+export async function setPlayerTeam(roomId: string, userId: string, team: Team): Promise<void> {
+  const room = await fetchRoom(roomId);
+  if (!room || room.mode !== 'team' || room.status !== 'waiting') fail('Teams can only be changed before the game starts.');
+  const lobby: TeamLobby = { lobby: 'team', teams: { ...room.teamPicks, [userId]: team } };
+  const { error } = await supabase.from('rooms').update({ game_state: lobby }).eq('id', roomId).eq('status', 'waiting');
+  if (error) failWith(error);
 }
 
 /** Host exiting closes the room; others can give up their seat only while the room is still waiting. */
@@ -204,10 +343,42 @@ export async function fetchMyRooms(): Promise<MyRoom[]> {
     .map((room) => ({ room, playerCount: counts.get(room.id) ?? 0, isHost: room.hostId === user.id }));
 }
 
+/** Team Up: each team's two players take that team's two colours, in seat order. */
+function teamSeats(room: Room, players: readonly RoomPlayer[]): PlayerSetup[] {
+  if (players.length !== TEAM_ROOM_SIZE) fail(`Team Up needs ${TEAM_ROOM_SIZE} players to start.`);
+  return ([0, 1] as const).flatMap((team) => {
+    const members = players.filter((player) => teamOf(room, player) === team);
+    if (members.length !== TEAM_ROOM_SIZE / 2) fail('Teams must be 2 vs 2 to start.');
+    return members.map(({ userId, name }, index) => ({ userId, name, color: TEAM_COLORS[team][index], kind: 'human' as const, team }));
+  });
+}
+
+/** Multi-Color: the host plays their two chosen colours, the other player the remaining two. */
+function multiSeats(room: Room, players: readonly RoomPlayer[]): PlayerSetup[] {
+  if (players.length !== MULTI_ROOM_SIZE) fail('Multi-Color needs 2 players to start.');
+  const host = players.find((player) => player.userId === room.hostId);
+  const guest = players.find((player) => player.userId !== room.hostId);
+  if (!host || !guest || !room.hostColors) return fail('This room is missing its colors. Please create a new room.');
+  const sides: [RoomPlayer, readonly PlayerColor[]][] = [
+    [host, room.hostColors],
+    [guest, remainingColors(room.hostColors)],
+  ];
+  return sides.flatMap(([{ userId, name }, colors], team) => colors.map((color) => ({ userId, name, color, kind: 'human' as const, team })));
+}
+
 export async function startRoomGame(room: Room): Promise<void> {
   const players = await fetchPlayers(room.id);
   if (players.length < 2) fail('You need at least 2 players to start.');
-  const game = createGame(players.map(({ userId, name, color }) => ({ userId, name, color, kind: 'human' })));
+  // Read the room again so the latest team picks are used.
+  const latest = room.mode === 'team' ? await fetchRoom(room.id) : room;
+  if (!latest) return fail('This room was closed.');
+  const seats =
+    latest.mode === 'team'
+      ? teamSeats(latest, players)
+      : latest.mode === 'multi'
+        ? multiSeats(latest, players)
+        : players.map(({ userId, name, color }) => ({ userId, name, color, kind: 'human' as const }));
+  const game = createGame(seats);
   const { data, error } = await supabase
     .from('rooms')
     .update({ status: 'playing', game_state: game, version: room.version + 1 })

@@ -72,13 +72,21 @@ export function SetupSection({ label, children }: { label: string; children: Rea
     </View>
   );
 }
-export function StageSetupLayout({ header, children, onBack }: { header: ReactNode; children: ReactNode; onBack?: () => void }) {
+export function StageSetupLayout({ header, children, onBack, table = true, drapes = true }: {
+  header: ReactNode;
+  children: ReactNode;
+  onBack?: () => void;
+  /** The board with pawns and dice at the foot of the screen. */
+  table?: boolean;
+  /** The red curtains in the top corners. */
+  drapes?: boolean;
+}) {
   const { width } = useWindowDimensions();
   const gold = useThemeColor('--color-gold-light');
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/home')));
   const tableWidth = Math.min(width, 448);
   return (
-    <Screen scroll plainBackdrop contentClassName="px-5 pt-1" decor={<CornerDrapes />}>
+    <Screen scroll plainBackdrop contentClassName="px-5 pt-1" decor={drapes ? <CornerDrapes /> : undefined}>
       {/* Above the table, so its gold frame tucks in behind the last panel. */}
       <View className="z-10 gap-3">
         {header}
@@ -94,15 +102,19 @@ export function StageSetupLayout({ header, children, onBack }: { header: ReactNo
       </View>
       {/* The table sits in the flow at the very bottom, so the panels can never cover the pawns. */}
       <View className="flex-1" />
-      <View pointerEvents="none" className="-mx-5 items-center" style={{ marginTop: -tableWidth * ROOM_TABLE_ASPECT * 0.42 }}>
-        <RoomTable width={tableWidth} />
-      </View>
+      {table ? (
+        <View pointerEvents="none" className="-mx-5 items-center" style={{ marginTop: -tableWidth * ROOM_TABLE_ASPECT * 0.42 }}>
+          <RoomTable width={tableWidth} />
+        </View>
+      ) : (
+        <View className="h-6" />
+      )}
     </Screen>
   );
 }
 
-/** Art above a red ribbon title and a one-line subtitle. */
-export function StageHeader({ art, title, subtitle }: { art: ReactNode; title: string; subtitle: string }) {
+/** Art above a red ribbon title, then any badges (`below`) and a one-line subtitle. */
+export function StageHeader({ art, title, subtitle, below }: { art: ReactNode; title: string; subtitle?: string; below?: ReactNode }) {
   const { width } = useWindowDimensions();
   return (
     <Animated.View entering={enter.fade()} className="items-center">
@@ -112,9 +124,12 @@ export function StageHeader({ art, title, subtitle }: { art: ReactNode; title: s
         {/* Non-breaking spaces: Android otherwise wraps a title like "Pass & Play" at the "&" and hides the rest. */}
         <Ribbon title={title.replace(/ /g, ' ')} width={Math.min(width - 24, 340)} variant="fancyTitle" delayMs={100} calm />
       </View>
-      <AppText variant="bodyStrong" tone="default" align="center" className="mt-1">
-        {subtitle}
-      </AppText>
+      {below && <View className="-mt-1 items-center gap-1.5">{below}</View>}
+      {subtitle && (
+        <AppText variant="bodyStrong" tone="default" align="center" className="mt-1">
+          {subtitle}
+        </AppText>
+      )}
     </Animated.View>
   );
 }
@@ -859,7 +874,7 @@ const MASCOT_WIDTH = 200;
 const MASCOT_HEIGHT = 124;
 
 /** The AI mascot: a glossy white robot with a glowing visor face, a die either side, in a gold burst. */
-export function RobotMascotArt({ width = 190 }: { width?: number }) {
+export function RobotMascotArt({ width = 190, dice: showDice = true }: { width?: number; dice?: boolean }) {
   const [white, silverLight, silver, silverDark, navy, navyDeep, glowLight, glow, pale, light, gold, dark] = useThemeColors([
     '--color-white',
     '--color-silver-light',
@@ -953,12 +968,60 @@ export function RobotMascotArt({ width = 190 }: { width?: number }) {
         <Path d="M92 57 Q100 63 108 57" stroke={glow} strokeWidth={3} fill="none" strokeLinecap="round" />
       </Svg>
 
-      <View className="absolute -rotate-12" style={{ left: 14 * scale, bottom: 14 }}>
-        <Dice value={5} size={dice} />
+      {showDice && (
+        <>
+          <View className="absolute -rotate-12" style={{ left: 14 * scale, bottom: 14 }}>
+            <Dice value={5} size={dice} />
+          </View>
+          <View className="absolute rotate-12" style={{ right: 14 * scale, bottom: 14 }}>
+            <Dice value={6} size={dice} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Two pawns standing together on a gold dish, lit from behind. `scale` 1 is 112×96. */
+export function PawnPair({ colors: [back, front], scale = 1 }: { colors: readonly [PlayerColor, PlayerColor]; scale?: number }) {
+  const [pale, light, gold, deep] = useThemeColors(['--color-gold-pale', '--color-gold-light', '--color-gold', '--color-gold-deep']);
+  const id = `pair-${back}-${front}`;
+  return (
+    <View className="items-center justify-end" style={{ width: 112 * scale, height: 96 * scale }}>
+      <Svg width={112 * scale} height={96 * scale} viewBox="0 0 112 96" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id={`${id}-glow`} cx="50%" cy="60%" r="50%">
+            <Stop offset="0" stopColor={pale} stopOpacity={0.95} />
+            <Stop offset="0.45" stopColor={light} stopOpacity={0.45} />
+            <Stop offset="1" stopColor={gold} stopOpacity={0} />
+          </RadialGradient>
+          <LinearGradient id={`${id}-dish`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={pale} />
+            <Stop offset="0.5" stopColor={gold} />
+            <Stop offset="1" stopColor={deep} />
+          </LinearGradient>
+        </Defs>
+        <Ellipse cx={56} cy={56} rx={56} ry={44} fill={`url(#${id}-glow)`} />
+        <Ellipse cx={56} cy={86} rx={46} ry={9} fill={`url(#${id}-dish)`} />
+        <Ellipse cx={56} cy={84} rx={40} ry={6} fill={deep} opacity={0.55} />
+      </Svg>
+      <View className="flex-row items-end" style={{ marginBottom: 10 * scale }}>
+        <View style={{ marginRight: -12 * scale }}>
+          <GlossyPawn color={back} size={52 * scale} />
+        </View>
+        <GlossyPawn color={front} size={52 * scale} />
       </View>
-      <View className="absolute rotate-12" style={{ right: 14 * scale, bottom: 14 }}>
-        <Dice value={6} size={dice} />
-      </View>
+    </View>
+  );
+}
+
+/** Multi-Color Mode: each side's two colours standing together, one pair per player. */
+export function PawnPairsArt({ pairs, scale = 1 }: { pairs: readonly (readonly [PlayerColor, PlayerColor])[]; scale?: number }) {
+  return (
+    <View className="flex-row items-end gap-6" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {pairs.map((pair) => (
+        <PawnPair key={pair.join('-')} colors={pair} scale={scale} />
+      ))}
     </View>
   );
 }

@@ -4,6 +4,7 @@ import { chooseBotMove } from '@/game/ludo-bot';
 import {
   createGame,
   currentPlayer,
+  isLegalMove,
   moveToken,
   randomDiceValue,
   rollDice,
@@ -11,6 +12,7 @@ import {
   type BotDifficulty,
   type LudoGame,
   type PlayerSetup,
+  type TokenRef,
 } from '@/game/ludo-rules';
 import { duration } from '@/theme/motion';
 import { PLAYER_COLORS, type DiceValue, type PlayerColor } from '@/types/game';
@@ -30,7 +32,7 @@ export interface LudoGameController {
   /** Whether the person holding this phone may act right now. */
   canAct: boolean;
   roll: () => void;
-  move: (tokenIndex: number) => void;
+  move: (token: TokenRef) => void;
 }
 
 /** Passed from the setup screens to the game screen as a JSON route param. */
@@ -60,12 +62,17 @@ export function parseLocalMatch(raw: unknown): LocalMatchConfig | null {
   const parsed: PlayerSetup[] = [];
   for (const player of players as unknown[]) {
     if (typeof player !== 'object' || player === null) return null;
-    const { color, name, kind } = player as Record<string, unknown>;
+    const { color, name, kind, team } = player as Record<string, unknown>;
     if (!(PLAYER_COLORS as readonly unknown[]).includes(color) || typeof name !== 'string') return null;
     if (kind !== 'human' && kind !== 'bot') return null;
+    if (team !== undefined && team !== 0 && team !== 1) return null;
     if (parsed.some((seat) => seat.color === color)) return null;
-    parsed.push({ color: color as PlayerColor, name, kind });
+    parsed.push(team === undefined ? { color: color as PlayerColor, name, kind } : { color: color as PlayerColor, name, kind, team });
   }
+  // Multi-Color Mode: every colour on one of exactly two sides, or none at all.
+  const teams = new Set(parsed.map((seat) => seat.team));
+  if (teams.has(undefined) && teams.size > 1) return null;
+  if (!teams.has(undefined) && teams.size !== 2) return null;
   return { players: parsed, difficulty: difficulty as BotDifficulty };
 }
 
@@ -99,8 +106,8 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
     }
     const timer = setTimeout(() => {
       setGame((current) => {
-        const tokenIndex = chooseBotMove(current, difficulty);
-        return tokenIndex === null ? current : moveToken(current, tokenIndex);
+        const token = chooseBotMove(current, difficulty);
+        return token === null || !isLegalMove(current, token) ? current : moveToken(current, token);
       });
     }, BOT_MOVE_DELAY_MS);
     return () => clearTimeout(timer);
@@ -116,8 +123,9 @@ export function useLocalLudoGame(setups: readonly PlayerSetup[], difficulty: Bot
     roll: () => {
       if (canAct && game.phase === 'roll') startRoll();
     },
-    move: (tokenIndex) => {
-      if (canAct && game.phase === 'move') setGame((current) => moveToken(current, tokenIndex));
+    move: (token) => {
+      if (canAct && game.phase === 'move') // A double tap, or a tap as the auto-move fires, must not replay a move that already happened.
+        setGame((current) => (isLegalMove(current, token) ? moveToken(current, token) : current));
     },
     restart: () => {
       if (rollTimer.current) clearTimeout(rollTimer.current);

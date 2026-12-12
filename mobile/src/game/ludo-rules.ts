@@ -24,6 +24,11 @@ export interface LudoPlayer {
   kind: PlayerKind;
   /** Supabase user id in online rooms; undefined in local games. */
   userId?: string;
+  /**
+   * Multi-Color Mode: colours with the same team are played by one person. They never capture each
+   * other and win together once both have every token home. Undefined in ordinary games.
+   */
+  team?: number;
   tokens: number[];
   /** Opponent tokens this player has sent back to their yard (optional: older saved games lack it). */
   captures?: number;
@@ -58,6 +63,12 @@ export interface LudoGame {
   lastMove?: LudoMove | null;
 }
 
+/** One token: its colour and which of that colour's four tokens. */
+export interface TokenRef {
+  color: PlayerColor;
+  tokenIndex: number;
+}
+
 export interface LudoMove {
   color: PlayerColor;
   tokenIndex: number;
@@ -72,9 +83,32 @@ export interface PlayerSetup {
   name: string;
   kind: PlayerKind;
   userId?: string;
+  /** See `LudoPlayer.team`. */
+  team?: number;
 }
 
 export class IllegalActionError extends Error {}
+
+/** Same colour, or partners (Multi-Color Mode or Team Up). */
+export function sameSide(a: Pick<LudoPlayer, 'color' | 'team'>, b: Pick<LudoPlayer, 'color' | 'team'>): boolean {
+  return a.color === b.color || (a.team !== undefined && a.team === b.team);
+}
+
+function isFinished(player: LudoPlayer): boolean {
+  return player.tokens.every((position) => position === HOME);
+}
+
+/**
+ * Multi-Color Mode: one person plays both colours of a side, so the side has one turn: one roll, then
+ * a move with a token of either colour. Team Up partners are different people and keep their own turns.
+ */
+export function sharesTurns(game: Pick<LudoGame, 'players'>): boolean {
+  const { players } = game;
+  if (!players.every((player) => player.team !== undefined)) return false;
+  return players.every((a) =>
+    players.every((b) => a.team !== b.team || (a.userId === b.userId && a.kind === b.kind && a.name === b.name)),
+  );
+}
 
 /** A fresh game; players are put in clockwise turn order whatever order they were given in. */
 export function createGame(setups: readonly PlayerSetup[], now = Date.now()): LudoGame {
@@ -125,14 +159,39 @@ function canMove(position: number, dice: DiceValue): boolean {
   return position + dice <= HOME;
 }
 
-export function legalMoves(game: LudoGame): number[] {
-  if (game.phase !== 'move' || game.dice === null) return [];
-  const dice = game.dice;
-  return currentPlayer(game).tokens.flatMap((position, index) => (canMove(position, dice) ? [index] : []));
+/** The colours whose tokens may move this turn: the current one, or in Multi-Color Mode both of the side's. */
+function turnPlayers(game: LudoGame): LudoPlayer[] {
+  const current = currentPlayer(game);
+  return sharesTurns(game) ? game.players.filter((player) => sameSide(player, current)) : [current];
 }
 
-function nextTurn(game: LudoGame): number {
-  return (game.turn + 1) % game.players.length;
+export function legalMoves(game: LudoGame): TokenRef[] {
+  if (game.phase !== 'move' || game.dice === null) return [];
+  const dice = game.dice;
+  return turnPlayers(game).flatMap(({ color, tokens }) =>
+    tokens.flatMap((position, tokenIndex) => (canMove(position, dice) ? [{ color, tokenIndex }] : [])),
+  );
+}
+
+export function isLegalMove(game: LudoGame, move: TokenRef): boolean {
+  return legalMoves(game).some((legal) => legal.color === move.color && legal.tokenIndex === move.tokenIndex);
+}
+
+/**
+ * The next player clockwise, skipping colours that already have every token home (only possible with
+ * partners, where a finished colour waits for its partner). In Multi-Color Mode the turn goes to the
+ * other side, never to the same person's second colour.
+ */
+function nextTurn(game: LudoGame, players: readonly LudoPlayer[] = game.players): number {
+  const shared = sharesTurns(game);
+  const current = game.players[game.turn];
+  for (let step = 1; step <= players.length; step++) {
+    const index = (game.turn + step) % players.length;
+    if (isFinished(players[index])) continue;
+    if (shared && sameSide(players[index], current)) continue;
+    return index;
+  }
+  return (game.turn + 1) % players.length;
 }
 
 export function rollDice(game: LudoGame, value: DiceValue): LudoGame {
@@ -164,15 +223,17 @@ export function targetPosition(position: number, dice: DiceValue): number {
   return position === YARD ? 0 : position + dice;
 }
 
-export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
-  if (!legalMoves(game).includes(tokenIndex) || game.dice === null) throw new IllegalActionError('That token cannot move.');
+export function moveToken(game: LudoGame, move: TokenRef): LudoGame {
+  if (!isLegalMove(game, move) || game.dice === null) throw new IllegalActionError('That token cannot move.');
+  const { tokenIndex } = move;
   const dice = game.dice;
-  const mover = currentPlayer(game);
+  const moverIndex = game.players.findIndex((player) => player.color === move.color);
+  const mover = game.players[moverIndex];
   const target = targetPosition(mover.tokens[tokenIndex], dice);
   const landingCell = trackCell(mover.color, target);
   const canCapture = landingCell !== null && !isSafeCell(landingCell);
   const isHit = (player: LudoPlayer) =>
-    canCapture && player.color !== mover.color && player.tokens.some((position) => trackCell(player.color, position) === landingCell);
+    canCapture && !sameSide(player, mover) && player.tokens.some((position) => trackCell(player.color, position) === landingCell);
   const victim = game.players.find(isHit)?.color ?? null;
   const players: LudoPlayer[] = [];
 
@@ -201,13 +262,23 @@ export function moveToken(game: LudoGame, tokenIndex: number): LudoGame {
   const lastMove: LudoMove = { color: mover.color, tokenIndex, from: mover.tokens[tokenIndex], to: target, action: actionCount };
   const moved: LudoGame = { ...game, players, dice: null, event, actionCount, lastMove };
 
-  if (players[game.turn].tokens.every((position) => position === HOME)) {
-    return { ...moved, phase: 'finished', winner: mover.color };
-  }
   const extraTurn = dice === 6 || reachedHome || victim !== null;
+  if (isFinished(players[moverIndex])) {
+    // With a partner, the side wins only once the partner colour is home too.
+    const sideDone = players.every((player) => !sameSide(player, mover) || isFinished(player));
+    if (sideDone) return { ...moved, phase: 'finished', winner: mover.color };
+    if (sharesTurns(game)) {
+      // Multi-Color: the same person still has their other colour, so a bonus roll is kept; the turn now
+      // points at that colour so it is never left on a finished one.
+      const partner = players.findIndex((player) => sameSide(player, mover) && !isFinished(player));
+      return extraTurn ? { ...moved, phase: 'roll', turn: partner } : { ...moved, phase: 'roll', turn: nextTurn(game, players), sixesInRow: 0 };
+    }
+    // Team Up: this colour has nothing left to move, so any bonus roll passes on instead of being wasted.
+    return { ...moved, phase: 'roll', turn: nextTurn(game, players), sixesInRow: 0 };
+  }
   return extraTurn
     ? { ...moved, phase: 'roll' }
-    : { ...moved, phase: 'roll', turn: nextTurn(game), sixesInRow: 0 };
+    : { ...moved, phase: 'roll', turn: nextTurn(game, players), sixesInRow: 0 };
 }
 
 export function homeCount(player: LudoPlayer): number {
@@ -230,12 +301,18 @@ export function playerProgress(player: LudoPlayer): number {
   return stepsTravelled(player) / (TOKENS_PER_PLAYER * STEPS_TO_HOME);
 }
 
-export function playerScore(player: LudoPlayer, winner: PlayerColor | null): number {
+/** The winning colour, or its partner in Multi-Color Mode. */
+function isOnWinningSide(game: LudoGame, player: LudoPlayer): boolean {
+  const winner = game.players.find((candidate) => candidate.color === game.winner);
+  return winner !== undefined && sameSide(player, winner);
+}
+
+export function playerScore(player: LudoPlayer, winner: PlayerColor | null, wonWithPartner = false): number {
   return (
     stepsTravelled(player) +
     homeCount(player) * HOME_BONUS +
     (player.captures ?? 0) * CAPTURE_BONUS +
-    (player.color === winner ? WIN_BONUS : 0)
+    (player.color === winner || wonWithPartner ? WIN_BONUS : 0)
   );
 }
 
@@ -245,12 +322,25 @@ export interface PlayerStanding {
   rank: number;
 }
 
-/** Final (or current) table: the winner first, then everyone else by score. */
+/**
+ * Final (or current) table: the winner first, then everyone else by score. In Multi-Color Mode the
+ * winner's partner follows them and both share 1st place, and the other side shares 2nd.
+ */
 export function rankPlayers(game: LudoGame): PlayerStanding[] {
+  const teams = game.players.some((player) => player.team !== undefined);
+  const winning = (player: LudoPlayer) => (teams ? isOnWinningSide(game, player) : player.color === game.winner);
   return game.players
-    .map((player) => ({ player, score: playerScore(player, game.winner) }))
-    .sort((a, b) => Number(b.player.color === game.winner) - Number(a.player.color === game.winner) || b.score - a.score)
-    .map((standing, index) => ({ ...standing, rank: index + 1 }));
+    .map((player) => ({ player, score: playerScore(player, game.winner, teams && isOnWinningSide(game, player)) }))
+    .sort(
+      (a, b) =>
+        Number(b.player.color === game.winner) - Number(a.player.color === game.winner) ||
+        Number(winning(b.player)) - Number(winning(a.player)) ||
+        b.score - a.score,
+    )
+    .map((standing, index) => ({
+      ...standing,
+      rank: teams && game.winner !== null ? (winning(standing.player) ? 1 : 2) : index + 1,
+    }));
 }
 
 export function randomDiceValue(): DiceValue {

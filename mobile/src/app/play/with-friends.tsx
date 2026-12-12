@@ -1,9 +1,18 @@
 import { router, useFocusEffect } from "expo-router";
-import { Crown, LogIn, PlusCircle, X } from "lucide-react-native";
+import {
+  Check,
+  Crown,
+  DoorClosed,
+  KeyRound,
+  LogIn,
+  PlusCircle,
+  Undo2,
+  Users,
+  X,
+} from "lucide-react-native";
 import { useCallback, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Alert,
   TextInput,
   useWindowDimensions,
   View,
@@ -29,10 +38,10 @@ import {
   JoinRoomArt,
   ModePill,
 } from "@/components/play/play-setup-ui";
+import { RoomDialog } from "@/components/play/room-ui";
 import { BackButton } from "@/components/player/player-ui";
 import { AppText } from "@/components/ui/app-text";
 import { BouncyPressable } from "@/components/ui/bouncy-pressable";
-import { Button } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Screen } from "@/components/ui/screen";
 import { useThemeColor, useThemeColors } from "@/hooks/use-theme-color";
@@ -44,9 +53,16 @@ import {
   normalizeRoomCode,
   type MyRoom,
   type Room,
+  type RoomMode,
 } from "@/services/room-service";
 import { enter } from "@/theme/motion";
 import { cn } from "@/utils/class-names";
+
+const ROOM_MODE_LABEL: Record<RoomMode, string> = {
+  classic: "Classic",
+  team: "Team Up",
+  multi: "Multi-Color",
+};
 
 function rejoin(room: Room) {
   if (room.status === "waiting")
@@ -74,80 +90,138 @@ function MyRoomRow({
   const { room, playerCount, isHost } = entry;
   const playing = room.status === "playing";
 
-  const confirmClose = () =>
-    Alert.alert(
-      "Close this room?",
-      "Everyone in it will be sent out, and the code will stop working.",
-      [
-        { text: "Keep Room", style: "cancel" },
-        {
-          text: "Close Room",
-          style: "destructive",
-          onPress: () => {
-            exitRoom(room).then(onClosed, (caught: unknown) =>
-              Alert.alert(
-                "Could not close the room",
-                caught instanceof Error ? caught.message : "Please try again.",
-              ),
-            );
-          },
-        },
-      ],
+  // The Close Room confirmation, or why closing failed, in the app's own pop-up.
+  const [dialog, setDialog] = useState<
+    { kind: "confirm" } | { kind: "failed"; message: string } | null
+  >(null);
+  const confirmClose = () => setDialog({ kind: "confirm" });
+  const close = () =>
+    exitRoom(room).then(onClosed, (caught: unknown) =>
+      setDialog({
+        kind: "failed",
+        message: caught instanceof Error ? caught.message : "Please try again.",
+      }),
     );
 
   return (
     <Animated.View
       entering={enter.fadeUp(Math.min(index, 5))}
-      className="flex-row items-center gap-2.5 rounded-input border border-gold-line bg-input p-2.5"
+      className="gap-2 rounded-card border-2 border-gold-line bg-gradient-glass px-3 pt-2.5 pb-3"
     >
-      <View className="flex-1 gap-0.5">
-        <View className="flex-row items-center gap-1.5">
-          {isHost && <Crown size={14} color={gold} fill={gold} />}
+      {/* Who and what: the room's icon, its full name and mode, and (host) the close button. */}
+      <View className="flex-row items-center gap-2.5">
+        <View className="h-10 w-10 rounded-full bg-gradient-gold-rim p-0.5">
+          <View className="flex-1 items-center justify-center rounded-full bg-night-deep">
+            {isHost ? (
+              <Crown size={18} color={gold} fill={gold} />
+            ) : (
+              <Users size={18} color={gold} strokeWidth={2.4} />
+            )}
+          </View>
+        </View>
+        <View className="min-w-0 flex-1">
           <AppText
-            variant="title"
+            variant="bodyLarge"
             tone="heading"
             numberOfLines={1}
-            className="shrink"
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
             {room.name}
           </AppText>
-        </View>
-        <View className="flex-row items-center gap-1.5">
-          <View
-            className={cn(
-              "rounded-full border px-2",
-              playing
-                ? "border-success bg-emerald"
-                : "border-gold-line bg-gold-faint",
-            )}
-          >
-            <AppText variant="micro">
-              {playing
-                ? "In Game"
-                : `Waiting · ${playerCount}/${room.maxPlayers}`}
-            </AppText>
-          </View>
-          <AppText variant="micro" tone="muted">
-            Code {room.code}
+          <AppText variant="micro" tone="muted" numberOfLines={1}>
+            {ROOM_MODE_LABEL[room.mode]} · {isHost ? "You host" : "Joined"}
           </AppText>
         </View>
+        {isHost && (
+          <BouncyPressable
+            onPress={confirmClose}
+            accessibilityRole="button"
+            accessibilityLabel={`Close ${room.name}`}
+            className="h-8 w-8 items-center justify-center rounded-full border border-gold-line bg-night-deep"
+          >
+            <X size={15} color={muted} strokeWidth={2.6} />
+          </BouncyPressable>
+        )}
       </View>
-      <Button
-        label="Rejoin"
-        size="md"
-        fullWidth={false}
-        icon={<LogIn size={16} color={onGold} />}
-        onPress={() => rejoin(room)}
-      />
-      {isHost && (
-        <BouncyPressable
-          onPress={confirmClose}
-          accessibilityRole="button"
-          accessibilityLabel={`Close ${room.name}`}
-          className="h-10 w-10 items-center justify-center rounded-input border border-gold-line bg-glass"
+
+      <View className="h-px bg-gold-faint" />
+
+      {/* Where it stands: status and code, then Rejoin. */}
+      <View className="flex-row items-center gap-2">
+        <View
+          className={cn(
+            "rounded-full border px-2 py-0.5",
+            playing
+              ? "border-success bg-emerald"
+              : "border-gold-line bg-gold-faint",
+          )}
         >
-          <X size={18} color={muted} strokeWidth={2.6} />
+          <AppText variant="micro" numberOfLines={1}>
+            {playing
+              ? "In Game"
+              : `Waiting · ${playerCount}/${room.maxPlayers}`}
+          </AppText>
+        </View>
+        <View className="min-w-0 shrink flex-row items-center gap-1 rounded-full border border-gold-line bg-night-deep px-2 py-0.5">
+          <KeyRound size={11} color={gold} strokeWidth={2.4} />
+          <AppText
+            variant="micro"
+            tone="gold"
+            numberOfLines={1}
+            className="tracking-wider"
+          >
+            {room.code}
+          </AppText>
+        </View>
+        <View className="flex-1" />
+        <BouncyPressable
+          onPress={() => rejoin(room)}
+          accessibilityRole="button"
+          accessibilityLabel={`Rejoin ${room.name}`}
+          className="h-9 flex-row items-center gap-1.5 overflow-hidden rounded-full border-2 border-gold-light bg-gradient-gold-rim px-4"
+        >
+          <View
+            pointerEvents="none"
+            className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-30"
+          />
+          <LogIn size={15} color={onGold} strokeWidth={2.6} />
+          <AppText variant="title" tone="onGold">
+            Rejoin
+          </AppText>
         </BouncyPressable>
+      </View>
+      {dialog?.kind === "failed" ? (
+        <RoomDialog
+          visible
+          title="Could not close the room"
+          message={dialog.message}
+          actions={[
+            { label: "OK", kind: "gold", icon: Check, onPress: () => undefined },
+          ]}
+          onClose={() => setDialog(null)}
+        />
+      ) : (
+        <RoomDialog
+          visible={dialog !== null}
+          title="Close this room?"
+          message="Everyone in it will be sent out, and the code will stop working."
+          actions={[
+            {
+              label: "Close Room",
+              kind: "danger",
+              icon: DoorClosed,
+              onPress: () => void close(),
+            },
+            {
+              label: "Keep Room",
+              kind: "plain",
+              icon: Undo2,
+              onPress: () => undefined,
+            },
+          ]}
+          onClose={() => setDialog(null)}
+        />
       )}
     </Animated.View>
   );

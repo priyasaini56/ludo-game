@@ -10,6 +10,7 @@ import {
   RejoinBanner,
   RewardsRow,
   WelcomeKitModal,
+  type GameMode,
   type PlayerStats,
   type Reward,
   type TopBarAction,
@@ -31,6 +32,13 @@ const CONTENT_PADDING = 12;
 const HERO_SHARE_OF_SCREEN = 0.42;
 /** Top of the palace banners, as a fraction of screen height: they hang beside the logo. */
 const BANNER_TOP = 0.1;
+
+const GAME_MODE_ROUTES = {
+  friends: '/play/with-friends',
+  'team-up': '/play/team-up',
+  'multi-color': '/play/multi-color',
+  'pass-and-play': '/play/pass-and-play',
+} as const satisfies Record<GameMode, string>;
 
 /** All zero until the player's saved totals load. */
 function toHomeStats(record: PlayerRecord | null): PlayerStats {
@@ -173,7 +181,9 @@ export default function HomeScreen() {
         {heroWidth > 0 && <HomeHero width={heroWidth} onPlayOnline={() => router.push('/play/with-ai')} />}
       </View>
 
-      <GameModeGrid onSelect={(mode) => router.push(mode === 'friends' ? '/play/with-friends' : '/play/pass-and-play')} />
+      <GameModeGrid
+        onSelect={(mode) => router.push(GAME_MODE_ROUTES[mode])}
+      />
       <RewardsRow
         onSelect={(reward) => {
           if (reward === 'leaderboard') router.push('/leaderboard');

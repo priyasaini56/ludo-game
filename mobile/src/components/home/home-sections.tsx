@@ -7,6 +7,8 @@ import {
   Crown,
   Gem,
   Gift,
+  Handshake,
+  Palette,
   Plus,
   Settings,
   Smartphone,
@@ -170,7 +172,7 @@ export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSetting
   );
 }
 
-export type GameMode = 'friends' | 'pass-and-play';
+export type GameMode = 'friends' | 'team-up' | 'multi-color' | 'pass-and-play';
 
 const GAME_MODES: readonly {
   mode: GameMode;
@@ -189,6 +191,24 @@ const GAME_MODES: readonly {
     face: 'bg-gradient-mode-friends',
     line: 'bg-mode-blue',
     accent: '--color-mode-blue',
+  },
+  {
+    mode: 'team-up',
+    title: 'Team\nUp',
+    tagline: 'Online 2 vs 2',
+    icon: Handshake,
+    face: 'bg-gradient-mode-pass',
+    line: 'bg-royal-light',
+    accent: '--color-royal-light',
+  },
+  {
+    mode: 'multi-color',
+    title: 'Multi-Color\nMode',
+    tagline: 'Two colors each',
+    icon: Palette,
+    face: 'bg-gradient-mode-multi',
+    line: 'bg-player-red',
+    accent: '--color-player-red-light',
   },
   {
     mode: 'pass-and-play',
@@ -282,11 +302,17 @@ export function RejoinBanner({ roomName, code, playing, onRejoin }: RejoinBanner
   );
 }
 
+/** Two cards per row. */
 export function GameModeGrid({ onSelect }: { onSelect: (mode: GameMode) => void }) {
+  const rows = GAME_MODES.flatMap((item, index) => (index % 2 === 0 ? [GAME_MODES.slice(index, index + 2)] : []));
   return (
-    <Animated.View entering={enter.fadeUp(3)} className="flex-row gap-2">
-      {GAME_MODES.map((item) => (
-        <GameModeCard key={item.mode} {...item} onPress={() => onSelect(item.mode)} />
+    <Animated.View entering={enter.fadeUp(3)} className="gap-2">
+      {rows.map((row) => (
+        <View key={row[0].mode} className="flex-row gap-2">
+          {row.map((item) => (
+            <GameModeCard key={item.mode} {...item} onPress={() => onSelect(item.mode)} />
+          ))}
+        </View>
       ))}
     </Animated.View>
   );

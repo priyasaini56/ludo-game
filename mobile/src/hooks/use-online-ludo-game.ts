@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { currentPlayer, moveToken, randomDiceValue, rollDice, type LudoGame } from '@/game/ludo-rules';
+import { currentPlayer, isLegalMove, moveToken, randomDiceValue, rollDice, type LudoGame } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { getCachedUser } from '@/services/auth-service';
 import {
@@ -136,8 +136,8 @@ export function useOnlineLudoGame(roomId: string): OnlineGameState {
         rollChannel.current?.send({ gameKey: game.startedAt, actionCount: game.actionCount, value });
         void save(rollDice(game, value));
       },
-      move: (tokenIndex) => {
-        if (canAct && game.phase === 'move') void save(moveToken(game, tokenIndex));
+      move: (token) => {
+        if (canAct && isLegalMove(game, token)) void save(moveToken(game, token));
       },
     },
   };

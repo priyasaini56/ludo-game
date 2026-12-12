@@ -13,7 +13,7 @@ import Animated, {
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } from '@/game/ludo-board-geometry';
-import { isSafeCell, stepsJustWalked, YARD, type LudoGame } from '@/game/ludo-rules';
+import { isSafeCell, stepsJustWalked, YARD, type LudoGame, type TokenRef } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
 import { duration, easing } from '@/theme/motion';
@@ -257,16 +257,15 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
 export interface LudoBoardProps {
   game: LudoGame;
   size: number;
-  /** Token indexes of the current player that can move now (empty when it isn't this phone's move). */
-  movableTokens: readonly number[];
-  onMoveToken: (tokenIndex: number) => void;
+  /** Tokens that can move now (empty when it isn't this phone's move); in Multi-Color Mode, of either colour. */
+  movableTokens: readonly TokenRef[];
+  onMoveToken: (token: TokenRef) => void;
 }
 
 export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardProps) {
   const shades = usePlayerShades();
   const inner = size - 8;
   const cellSize = inner / GRID_SIZE;
-  const mover = game.players[game.turn].color;
   const captureDelayMs = stepsJustWalked(game) * duration.tokenStep;
 
   // Tokens sharing a cell are fanned out a little and drawn smaller so each stays tappable.
@@ -290,7 +289,7 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardP
       <View className="rounded-sm" style={{ width: inner, height: inner }}>
         <BoardArt shades={shades} />
         {tokens.map(({ color, tokenIndex, position, x, y, scale }) => {
-          const movable = color === mover && movableTokens.includes(tokenIndex);
+          const movable = movableTokens.some((token) => token.color === color && token.tokenIndex === tokenIndex);
           return (
             <BoardToken
               key={`${color}-${tokenIndex}`}
@@ -304,7 +303,7 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardP
               cellSize={cellSize}
               scale={scale}
               movable={movable}
-              onPress={() => onMoveToken(tokenIndex)}
+              onPress={() => onMoveToken({ color, tokenIndex })}
               label={`${color} token ${tokenIndex + 1}${movable ? ', can move' : ''}`}
             />
           );

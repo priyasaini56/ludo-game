@@ -235,6 +235,32 @@
   @apply bg-linear-to-br from-royal via-royal-dark to-night-deep;
 }
 
+@utility bg-gradient-mode-multi {
+  @apply bg-linear-to-br from-burgundy via-burgundy-dark to-night-deep;
+}
+
+/* Team Up team pills: the two colours each team plays. */
+@utility bg-gradient-team-a {
+  @apply bg-linear-to-r from-player-red to-player-blue;
+}
+
+@utility bg-gradient-team-b {
+  @apply bg-linear-to-r from-player-green to-player-yellow-dark;
+}
+
 @utility bg-gradient-mode-ai {
   @apply bg-linear-to-br from-success-face via-success-deep to-night-deep;
+}
+
+/* Win screen: deep navy backdrop, a warm gold row for the winner and navy rows for everyone else. */
+@utility bg-gradient-victory {
+  @apply bg-linear-to-b from-navy via-navy-deep to-night-deep;
+}
+
+@utility bg-gradient-victory-first {
+  @apply bg-linear-to-r from-gold via-gold-dark to-gold-deep;
+}
+
+@utility bg-gradient-victory-second {
+  @apply bg-linear-to-r from-navy-light via-navy to-navy-deep;
 }

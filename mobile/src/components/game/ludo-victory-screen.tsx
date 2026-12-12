@@ -1,6 +1,6 @@
-import { Crown, House, RotateCcw } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Crown, Gift, House, RotateCcw, Share2, Timer } from 'lucide-react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Share, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -15,10 +15,11 @@ import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGra
 import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { PawnIcon, usePlayerShades } from '@/components/game/ludo-board';
 import { AppText } from '@/components/ui/app-text';
-import { Button } from '@/components/ui/button';
-import { rankPlayers, type LudoGame, type PlayerStanding } from '@/game/ludo-rules';
+import { BouncyPressable } from '@/components/ui/bouncy-pressable';
+import { rankPlayers, sharesTurns, type LudoGame, type PlayerStanding } from '@/game/ludo-rules';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { rewardsForPlace, type MatchInfo } from '@/services/player-service';
+import { BANNER_FONT_FAMILY } from '@/theme/fonts';
 import { duration, enter } from '@/theme/motion';
 import type { PlayerColor } from '@/types/game';
 import { cn } from '@/utils/class-names';
@@ -27,7 +28,6 @@ import { cn } from '@/utils/class-names';
 const SHOW_DELAY_MS = 900;
 const COUNT_UP_MS = 1100;
 const CONFETTI_PIECES = 36;
-const TROPHY_SIZE = 150;
 const RAYS = 14;
 
 const PLAYER_RING: Record<PlayerColor, string> = {
@@ -189,77 +189,266 @@ export function Sparkles({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** Drawn in a 160×140 box. */
-function TrophyArt({ size }: { size: number }) {
-  const [pale, light, gold, dark, deep, shine] = useThemeColors([
+export const MASCOT_ASPECT = 200 / 240;
+/** Trophy height limits on the win screen, the column's top and bottom padding, and how far the trophy tucks under the logo and ribbon. */
+const MIN_TROPHY_HEIGHT = 130;
+const MAX_TROPHY_HEIGHT = 250;
+const TROPHY_PADDING = 22;
+const TROPHY_OVERLAP = 44;
+/** The circle the trophy's laurel branches follow, in its 240×200 box. */
+const LAUREL_CX = 120;
+const LAUREL_CY = 110;
+const LAUREL_R = 86;
+
+/** Dice pips on a 30×30 face. */
+const PIPS: Record<number, readonly (readonly [number, number])[]> = {
+  2: [[9, 9], [21, 21]],
+  3: [[8, 8], [15, 15], [22, 22]],
+  5: [[8, 8], [22, 8], [15, 15], [8, 22], [22, 22]],
+};
+
+function MascotDie({ x, y, angle, face, fill, shade, pip }: { x: number; y: number; angle: number; face: number; fill: string; shade: string; pip: string }) {
+  return (
+    <G transform={`translate(${x} ${y}) rotate(${angle} 15 15)`}>
+      <Rect x={0} y={2} width={30} height={30} rx={7} fill={shade} />
+      <Rect x={0} y={0} width={30} height={30} rx={7} fill={fill} stroke={shade} strokeWidth={1} />
+      {PIPS[face].map(([cx, cy]) => (
+        <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={3} fill={pip} />
+      ))}
+    </G>
+  );
+}
+
+/** The winner's trophy: a warm gold cup with a star, crowned, wrapped in red ribbon between laurels and dice. Drawn in a 240×200 box. */
+function VictoryTrophy({ width }: { width: number }) {
+  const [pale, light, gold, dark, deep, capeLight, cape, capeDark, white, dieShade, red, blue, glow] = useThemeColors([
     '--color-gold-pale',
     '--color-gold-light',
     '--color-gold',
     '--color-gold-dark',
     '--color-gold-deep',
-    '--color-white',
+    '--color-burgundy-light',
+    '--color-burgundy',
+    '--color-burgundy-dark',
+    '--color-dice-face',
+    '--color-dice-face-shade',
+    '--color-player-red',
+    '--color-player-blue',
+    '--color-gold-glow',
   ]);
-  // Leaves climb each branch from the bottom of the wreath up to beside the cup's rim.
-  const leaves = Array.from({ length: 9 }, (_, index) => {
-    const degrees = 100 + index * 17;
-    const angle = (degrees * Math.PI) / 180;
-    return { x: 80 + Math.cos(angle) * 64, y: 74 + Math.sin(angle) * 58, rotate: degrees + 62, scale: 1 - index * 0.04 };
-  });
+  // Pairs of pointed leaves along each branch, one leaning out and one in, getting smaller towards the tip.
+  const branchStart = polar(LAUREL_CX, LAUREL_CY, LAUREL_R, 100);
+  const branchEnd = polar(LAUREL_CX, LAUREL_CY, LAUREL_R, 212);
+  const leaves = Array.from({ length: 7 }, (_, index) => {
+    const degrees = 108 + index * 15;
+    const [x, y] = polar(LAUREL_CX, LAUREL_CY, LAUREL_R, degrees);
+    const scale = 1.05 - index * 0.06;
+    return [
+      { key: `o${degrees}`, x, y, rotate: degrees + 45, scale },
+      { key: `i${degrees}`, x, y, rotate: degrees + 135, scale: scale * 0.85 },
+    ];
+  }).flat();
+  const [tipX, tipY] = branchEnd;
+  leaves.push({ key: 'tip', x: tipX, y: tipY, rotate: 212 + 90, scale: 0.7 });
   return (
-    <Svg width={size} height={(size * 140) / 160} viewBox="0 0 160 140">
+    <Svg width={width} height={width * MASCOT_ASPECT} viewBox="0 0 240 200">
       <Defs>
-        <LinearGradient id="cup" x1="0" y1="0" x2="1" y2="0">
+        <RadialGradient id="trophy-halo" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={glow} stopOpacity={0.55} />
+          <Stop offset="1" stopColor={glow} stopOpacity={0} />
+        </RadialGradient>
+        <LinearGradient id="trophy-body" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={dark} />
-          <Stop offset="0.3" stopColor={pale} />
-          <Stop offset="0.55" stopColor={light} />
-          <Stop offset="1" stopColor={dark} />
+          <Stop offset="0.3" stopColor={light} />
+          <Stop offset="0.5" stopColor={gold} />
+          <Stop offset="1" stopColor={deep} />
         </LinearGradient>
-        <LinearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={light} />
-          <Stop offset="1" stopColor={dark} />
-        </LinearGradient>
-        <LinearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+        <LinearGradient id="trophy-foot" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={gold} />
           <Stop offset="1" stopColor={deep} />
         </LinearGradient>
+        <LinearGradient id="trophy-crown" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="0.6" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
+        <LinearGradient id="trophy-drape" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={capeLight} />
+          <Stop offset="0.6" stopColor={cape} />
+          <Stop offset="1" stopColor={capeDark} />
+        </LinearGradient>
+        <LinearGradient id="trophy-leaf" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={light} />
+          <Stop offset="1" stopColor={dark} />
+        </LinearGradient>
       </Defs>
 
+      <Circle cx={120} cy={104} r={96} fill="url(#trophy-halo)" />
+
+      {/* Laurels curling up both sides. */}
       {[1, -1].map((side) => (
-        <G key={side} transform={side === -1 ? 'translate(160 0) scale(-1 1)' : undefined}>
-          <Path d="M72 132 C30 124 12 92 20 46" stroke={dark} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        <G key={side} transform={side === -1 ? 'translate(240 0) scale(-1 1)' : undefined}>
+          <Path
+            d={`M${branchStart.join(' ')} A${LAUREL_R} ${LAUREL_R} 0 0 1 ${branchEnd.join(' ')}`}
+            stroke={dark}
+            strokeWidth={2.6}
+            fill="none"
+            strokeLinecap="round"
+          />
           {leaves.map((leaf) => (
-            <Ellipse
-              key={leaf.rotate}
-              cx={leaf.x}
-              cy={leaf.y}
-              rx={11 * leaf.scale}
-              ry={4.6 * leaf.scale}
-              fill="url(#leaf)"
-              stroke={pale}
-              strokeWidth={0.5}
-              transform={`rotate(${leaf.rotate} ${leaf.x} ${leaf.y})`}
-            />
+            <G key={leaf.key} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.rotate}) scale(${leaf.scale})`}>
+              <Path d="M0 0 C5 -7 14 -7 20 0 C14 7 5 7 0 0 Z" fill="url(#trophy-leaf)" stroke={deep} strokeWidth={0.7} />
+              <Path d="M2 0 H16" stroke={dark} strokeWidth={0.8} opacity={0.7} />
+            </G>
           ))}
         </G>
       ))}
 
-      <Path d="M53 32 C35 30 33 58 57 64" stroke={gold} strokeWidth={5.5} fill="none" strokeLinecap="round" />
-      <Path d="M107 32 C125 30 127 58 103 64" stroke={gold} strokeWidth={5.5} fill="none" strokeLinecap="round" />
-      <Path d="M50 22 H110 V45 C110 70 96 83 80 83 C64 83 50 70 50 45 Z" fill="url(#cup)" stroke={dark} strokeWidth={1} />
-      <Ellipse cx={80} cy={22} rx={30} ry={5} fill={pale} stroke={gold} strokeWidth={1} />
-      <Path d="M58 29 C57 49 61 65 70 74" stroke={shine} strokeWidth={3.2} fill="none" opacity={0.4} strokeLinecap="round" />
-      <Polygon
-        points="80,35 84,44.5 94,45.2 86.3,51.6 88.8,61.4 80,56 71.2,61.4 73.7,51.6 66,45.2 76,44.5"
-        fill={pale}
-        stroke={dark}
-        strokeWidth={1}
-      />
-      <Rect x={73} y={83} width={14} height={11} fill="url(#base)" />
-      <Ellipse cx={80} cy={94} rx={12} ry={3.2} fill={gold} />
-      <Path d="M61 112 H99 L94 97 H66 Z" fill="url(#base)" stroke={dark} strokeWidth={0.8} />
-      <Rect x={55} y={112} width={50} height={11} rx={2.5} fill="url(#base)" stroke={light} strokeWidth={0.8} />
-      <Rect x={60} y={115} width={40} height={2} rx={1} fill={pale} opacity={0.45} />
+      {/* Red ribbon draped from the handles down both sides. */}
+      <Path d="M80 78 C60 96 58 132 66 168 L78 160 L84 172 C80 138 82 108 92 90 Z" fill="url(#trophy-drape)" stroke={capeDark} strokeWidth={1} />
+      <Path d="M160 78 C180 96 182 132 174 168 L162 160 L156 172 C160 138 158 108 148 90 Z" fill="url(#trophy-drape)" stroke={capeDark} strokeWidth={1} />
+
+      {/* Handles. */}
+      <Path d="M82 80 C52 78 52 122 88 124" stroke={dark} strokeWidth={9} fill="none" strokeLinecap="round" />
+      <Path d="M82 80 C52 78 52 122 88 124" stroke={gold} strokeWidth={5} fill="none" strokeLinecap="round" />
+      <Path d="M158 80 C188 78 188 122 152 124" stroke={dark} strokeWidth={9} fill="none" strokeLinecap="round" />
+      <Path d="M158 80 C188 78 188 122 152 124" stroke={gold} strokeWidth={5} fill="none" strokeLinecap="round" />
+
+      {/* Cup. */}
+      <Path d="M76 72 H164 V96 C164 132 144 150 120 152 C96 150 76 132 76 96 Z" fill="url(#trophy-body)" stroke={deep} strokeWidth={1.4} />
+      <Ellipse cx={120} cy={72} rx={44} ry={7} fill={gold} stroke={deep} strokeWidth={1.2} />
+      <Ellipse cx={120} cy={72} rx={37} ry={4} fill={dark} />
+      <Path d="M88 82 C87 104 92 124 102 138" stroke={pale} strokeWidth={4} fill="none" opacity={0.3} strokeLinecap="round" />
+      <Polygon points={starPoints(120, 106, 20, 8.5)} fill={dark} />
+      <Polygon points={starPoints(120, 104, 18, 7.6)} fill={light} stroke={deep} strokeWidth={1} strokeLinejoin="round" />
+
+      {/* Stem and stepped base. */}
+      <Rect x={112} y={150} width={16} height={12} fill="url(#trophy-foot)" />
+      <Ellipse cx={120} cy={162} rx={14} ry={4} fill={gold} stroke={deep} strokeWidth={0.8} />
+      <Path d="M98 178 H142 L136 164 H104 Z" fill="url(#trophy-foot)" stroke={deep} strokeWidth={1} />
+      <Rect x={90} y={177} width={60} height={14} rx={3} fill="url(#trophy-foot)" stroke={light} strokeWidth={1} />
+      <Rect x={96} y={181} width={48} height={2} rx={1} fill={light} opacity={0.5} />
+
+      {/* Crown sitting on the rim. */}
+      <Path d="M94 66 L90 36 L107 50 L120 28 L133 50 L150 36 L146 66 Z" fill="url(#trophy-crown)" stroke={deep} strokeWidth={1.2} strokeLinejoin="round" />
+      <Rect x={93} y={60} width={54} height={9} rx={3} fill="url(#trophy-crown)" stroke={deep} strokeWidth={1.2} />
+      <Circle cx={90} cy={35} r={3} fill={light} stroke={deep} strokeWidth={0.8} />
+      <Circle cx={120} cy={27} r={3.4} fill={light} stroke={deep} strokeWidth={0.8} />
+      <Circle cx={150} cy={35} r={3} fill={light} stroke={deep} strokeWidth={0.8} />
+      <Ellipse cx={120} cy={51} rx={5} ry={6} fill={red} stroke={light} strokeWidth={1} />
+      <Circle cx={105} cy={64.5} r={2.4} fill={blue} stroke={light} strokeWidth={0.6} />
+      <Circle cx={135} cy={64.5} r={2.4} fill={blue} stroke={light} strokeWidth={0.6} />
+
+      <MascotDie x={8} y={142} angle={-16} face={3} fill={white} shade={dieShade} pip={red} />
+      <MascotDie x={202} y={140} angle={14} face={5} fill={white} shade={dieShade} pip={red} />
     </Svg>
+  );
+}
+
+/** An arched red banner with the result in gold, and a gold tag under it for the tagline. */
+function VictoryRibbon({ title, tagline, width }: { title: string; tagline: string; width: number }) {
+  const [light, base, darkRed, gold, pale] = useThemeColors([
+    '--color-player-red',
+    '--color-burgundy',
+    '--color-burgundy-dark',
+    '--color-gold',
+    '--color-gold-pale',
+  ]);
+  const [goldDark, ink, titleGold] = useThemeColors(['--color-gold-dark', '--color-gold-deep', '--color-player-yellow']);
+  const height = width * (100 / 340);
+  // Sized from the text length, so the whole title (emoji included) always fits on the band.
+  const fontSize = Math.min(width * 0.1, (width * 0.7) / (Array.from(title).length * 0.58));
+  return (
+    <Animated.View entering={enter.pop(3).delay(SHOW_DELAY_MS + 250)} className="items-center">
+      <View className="items-center justify-center" style={{ width, height }}>
+        <Svg width={width} height={height} viewBox="0 0 340 100" style={{ position: 'absolute' }}>
+          <Defs>
+            <LinearGradient id="victory-band" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={light} />
+              <Stop offset="0.55" stopColor={base} />
+              <Stop offset="1" stopColor={darkRed} />
+            </LinearGradient>
+            <LinearGradient id="victory-tail" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={base} />
+              <Stop offset="1" stopColor={darkRed} />
+            </LinearGradient>
+          </Defs>
+          {/* Tails tucked behind each end of a gently arched band. */}
+          <Path d="M2 34 H50 V88 H2 L20 61 Z" fill="url(#victory-tail)" stroke={gold} strokeWidth={2} strokeLinejoin="round" />
+          <Path d="M338 34 H290 V88 H338 L320 61 Z" fill="url(#victory-tail)" stroke={gold} strokeWidth={2} strokeLinejoin="round" />
+          <Path d="M32 78 L50 88 V74 Z" fill={darkRed} />
+          <Path d="M308 78 L290 88 V74 Z" fill={darkRed} />
+          <Path d="M32 24 Q170 4 308 24 L308 78 Q170 58 32 78 Z" fill="url(#victory-band)" stroke={goldDark} strokeWidth={6} strokeLinejoin="round" />
+          <Path d="M32 24 Q170 4 308 24 L308 78 Q170 58 32 78 Z" fill="none" stroke={gold} strokeWidth={3} strokeLinejoin="round" />
+          <Path d="M40 31 Q170 12 300 31" stroke={pale} strokeWidth={1.4} fill="none" opacity={0.4} />
+        </Svg>
+        <AppText
+          variant="h1"
+          tone="default"
+          align="center"
+          numberOfLines={1}
+          style={{
+            color: titleGold,
+            fontFamily: BANNER_FONT_FAMILY,
+            fontSize,
+            lineHeight: fontSize * 1.3,
+            marginTop: -height * 0.12,
+            textShadowColor: ink,
+            textShadowOffset: { width: 0, height: 2 },
+            textShadowRadius: 2,
+          }}>
+          {title}
+        </AppText>
+      </View>
+      {/* The tagline plate sits on the lower edge of the band. */}
+      <View className="flex-row items-center overflow-hidden rounded-full border-2 border-gold-dark bg-gradient-gold-rim px-4" style={{ marginTop: -height * 0.3 }}>
+        <AppText variant="title" tone="onGold" numberOfLines={1} style={{ fontFamily: BANNER_FONT_FAMILY }}>
+          {tagline}
+        </AppText>
+      </View>
+    </Animated.View>
+  );
+}
+
+/** A tilted corner of a Ludo board, peeking in at the foot of the screen. Drawn in a 120×120 box. */
+function BoardCorner({ side, size }: { side: 'left' | 'right'; size: number }) {
+  const [red, yellow, blue, green, white, line] = useThemeColors([
+    '--color-player-red',
+    '--color-player-yellow',
+    '--color-player-blue',
+    '--color-player-green',
+    '--color-dice-face',
+    '--color-silver',
+  ]);
+  const [home, lane] = side === 'left' ? [red, yellow] : [blue, green];
+  const cells: { x: number; y: number; filled: boolean }[] = [];
+  for (let row = 0; row < 5; row++) for (let col = 0; col < 3; col++) cells.push({ x: 72 + col * 16, y: row * 16 - 8, filled: col === 1 && row > 0 });
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) cells.push({ x: col * 16 - 8, y: 72 + row * 16, filled: row === 1 && col > 0 });
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute -bottom-6 opacity-50"
+      style={[
+        side === 'left' ? { left: -size * 0.28 } : { right: -size * 0.28 },
+        { transform: [{ perspective: 500 }, { rotateX: '52deg' }, { rotateZ: side === 'left' ? '28deg' : '-28deg' }] },
+      ]}>
+      <Svg width={size} height={size} viewBox="0 0 120 120">
+        <Rect x={0} y={0} width={120} height={120} rx={4} fill={white} />
+        <Rect x={0} y={0} width={72} height={72} fill={home} />
+        <Rect x={12} y={12} width={48} height={48} rx={6} fill={white} />
+        {[
+          [26, 26],
+          [46, 26],
+          [26, 46],
+          [46, 46],
+        ].map(([cx, cy]) => (
+          <Circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={6} fill={home} />
+        ))}
+        {cells.map((cell) => (
+          <Rect key={`${cell.x}-${cell.y}`} x={cell.x} y={cell.y} width={16} height={16} fill={cell.filled ? lane : white} stroke={line} strokeWidth={0.8} />
+        ))}
+      </Svg>
+    </View>
   );
 }
 
@@ -309,16 +498,36 @@ export function Ribbon({ title, width, variant = 'fancyHero', delayMs = SHOW_DEL
 
 /** Gold, silver, bronze, then steel: the rank coin on each row. */
 const MEDAL_CLASSES = [
-  'border-gold-pale bg-gradient-gold',
-  'border-text-soft bg-text-muted',
-  'border-gold-light bg-gold-dark',
+  'border-gold-light bg-gradient-gold-rim',
+  'border-silver-light bg-gradient-silver',
+  'border-bronze-light bg-gradient-bronze',
   'border-pillar-light bg-pillar',
 ];
 
-function StandingRow({ standing, isYou, index }: { standing: PlayerStanding; isYou: boolean; index: number }) {
+/** One row of the final table; in Multi-Color Mode a row is a whole side, so it also names the partner colour. */
+interface StandingEntry extends PlayerStanding {
+  partner?: PlayerColor;
+}
+
+/** One row per player: Multi-Color sides (two colours, one person) are merged and their scores added up. */
+function standingEntries(game: LudoGame, standings: readonly PlayerStanding[]): StandingEntry[] {
+  if (!sharesTurns(game)) return [...standings];
+  const entries: StandingEntry[] = [];
+  for (const standing of standings) {
+    const side = entries.find((entry) => entry.player.team === standing.player.team);
+    if (!side) entries.push({ ...standing });
+    else {
+      side.partner = standing.player.color;
+      side.score += standing.score;
+    }
+  }
+  return entries;
+}
+
+function StandingRow({ standing, isYou, index, compact }: { standing: StandingEntry; isYou: boolean; index: number; compact: boolean }) {
   const shades = usePlayerShades();
-  const onGold = useThemeColor('--color-text-on-gold');
-  const { player, rank, score } = standing;
+  const gold = useThemeColor('--color-gold-light');
+  const { player, rank, score, partner } = standing;
   const shown = useCountUp(score, SHOW_DELAY_MS + 500 + index * 120);
   const first = rank === 1;
   return (
@@ -327,39 +536,43 @@ function StandingRow({ standing, isYou, index }: { standing: PlayerStanding; isY
       accessible
       accessibilityLabel={`Place ${rank}, ${player.name}${isYou ? ', you' : ''}, score ${score}`}
       className={cn(
-        'flex-row items-center gap-2.5 overflow-hidden rounded-input border px-2.5 py-2',
-        first ? 'border-gold-light bg-gradient-winner shadow-glow-gold' : 'border-gold-faint bg-gradient-tile',
+        'flex-row items-center gap-2.5 overflow-hidden rounded-input border-2 px-2.5',
+        compact ? 'py-1' : 'py-1.5',
+        first ? 'border-gold-light bg-gradient-victory-first shadow-glow-gold' : 'border-silver-dark bg-gradient-victory-second',
       )}>
-      {first && <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-20" />}
+      <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-10" />
       <View className={cn('h-9 w-9 items-center justify-center rounded-full border-2 shadow-soft', MEDAL_CLASSES[rank - 1] ?? MEDAL_CLASSES[3])}>
-        <AppText variant="h3" tone={first ? 'onGold' : 'default'}>
+        <AppText variant="h3" tone={rank <= 3 ? 'onGold' : 'default'}>
           {rank}
         </AppText>
       </View>
-      <View className="h-11 w-11 rounded-full bg-gradient-gold-rim p-0.5">
-        <View className={cn('flex-1 items-center justify-center rounded-full border', PLAYER_RING[player.color])}>
-          <PawnIcon color={player.color} shades={shades} width={19} />
-        </View>
+      <View className={cn('items-center justify-center rounded-full border-2', compact ? 'h-9 w-9' : 'h-11 w-11', PLAYER_RING[player.color])}>
+        <PawnIcon color={player.color} shades={shades} width={compact ? 16 : 19} />
+        {partner && (
+          <View className={cn('absolute -right-1.5 -bottom-1 h-5 w-5 items-center justify-center rounded-full border', PLAYER_RING[partner])}>
+            <PawnIcon color={partner} shades={shades} width={10} />
+          </View>
+        )}
       </View>
       <View className="flex-1 gap-0.5">
-        <AppText variant="bodyLarge" numberOfLines={1}>
+        <AppText variant="bodyLarge" numberOfLines={1} adjustsFontSizeToFit>
           {player.name}
           {isYou ? ' (You)' : ''}
         </AppText>
         {first && (
-          <View className="flex-row items-center gap-1 self-start rounded-full bg-gradient-gold px-2">
-            <Crown size={11} color={onGold} fill={onGold} />
-            <AppText variant="micro" tone="onGold">
+          <View className="flex-row items-center gap-1 self-start rounded-full border border-gold-light bg-gold-deep px-2">
+            <Crown size={11} color={gold} fill={gold} />
+            <AppText variant="micro" tone="gold">
               Winner
             </AppText>
           </View>
         )}
       </View>
-      <View className="items-end border-l border-gold-faint pl-3">
-        <AppText variant="micro" tone={first ? 'gold' : 'muted'}>
+      <View className={cn('items-end border-l pl-3', first ? 'border-gold-light' : 'border-silver-dark')}>
+        <AppText variant="micro" tone={first ? 'heading' : 'muted'}>
           Score
         </AppText>
-        <AppText variant="h3" tone={first ? 'heading' : 'default'}>
+        <AppText variant="h2" tone="default">
           {shown}
         </AppText>
       </View>
@@ -462,31 +675,60 @@ function RewardTile({ kind, amount, label, index }: { kind: RewardArtKind; amoun
       entering={enter.pop(index).delay(SHOW_DELAY_MS + 1000 + index * 120)}
       accessible
       accessibilityLabel={amount === null ? label : `${amount} ${label}`}
-      className="flex-1 items-center gap-1 rounded-input border border-gold-line bg-gradient-tile px-1 pt-2 pb-2.5">
-      <RewardArt kind={kind} />
+      className="flex-1 items-center rounded-input border border-gold-line bg-gradient-tile px-1 pt-1.5 pb-2">
+      <RewardArt kind={kind} size={38} />
       {amount !== null && (
-        <AppText variant="title" tone="heading">
+        <AppText variant="h3" tone="default">
           +{shown}
         </AppText>
       )}
-      <AppText variant="micro" tone="soft" align="center" numberOfLines={2}>
+      <AppText variant="micro" tone="soft" align="center" numberOfLines={1}>
         {label}
       </AppText>
     </Animated.View>
   );
 }
 
+/** The rewards title, sitting in a gap cut into the panel's top border. */
 function PanelTitle({ children }: { children: string }) {
+  const gold = useThemeColor('--color-gold-light');
   return (
-    <View className="flex-row items-center gap-2">
-      <View className="h-px flex-1 bg-gold-line" />
-      <View className="h-1.5 w-1.5 rotate-45 bg-gold" />
-      <AppText variant="h3" tone="heading" align="center">
-        {children}
-      </AppText>
-      <View className="h-1.5 w-1.5 rotate-45 bg-gold" />
-      <View className="h-px flex-1 bg-gold-line" />
+    <View className="absolute inset-x-0 -top-3 items-center">
+      <View className="flex-row items-center gap-1.5 bg-navy-deep px-2.5">
+        <Gift size={16} color={gold} />
+        <AppText variant="title" tone="heading">
+          {children}
+        </AppText>
+      </View>
     </View>
+  );
+}
+
+function RoundButton({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="h-13 w-13 items-center justify-center rounded-full border-2 border-gold bg-navy-deep shadow-glow-gold">
+      {icon}
+    </BouncyPressable>
+  );
+}
+
+function PlayAgainButton({ label, icon, onPress }: { label: string; icon: ReactNode; onPress: () => void }) {
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      className="h-13 flex-1 flex-row items-center justify-center gap-2 overflow-hidden rounded-full border-2 border-gold-light bg-gradient-gold-rim shadow-glow-gold">
+      <View pointerEvents="none" className="absolute inset-x-0 top-0 h-1/2 bg-gradient-gloss opacity-30" />
+      {icon}
+      <AppText variant="fancy" tone="onGold" numberOfLines={1}>
+        {label}
+      </AppText>
+    </BouncyPressable>
   );
 }
 
@@ -604,74 +846,182 @@ export interface LudoVictoryScreenProps {
   onRestart?: () => void;
 }
 
+/** Party pieces that stay scattered in the background: x and y as fractions of the frame, kind, colour and tilt. */
+const BACKDROP_CONFETTI: readonly { x: number; y: number; kind: 'chip' | 'curl' | 'spark'; color: number; angle: number }[] = [
+  { x: 0.08, y: 0.1, kind: 'curl', color: 0, angle: -20 },
+  { x: 0.2, y: 0.05, kind: 'chip', color: 1, angle: 30 },
+  { x: 0.06, y: 0.24, kind: 'chip', color: 2, angle: -15 },
+  { x: 0.16, y: 0.32, kind: 'spark', color: 5, angle: 0 },
+  { x: 0.04, y: 0.4, kind: 'chip', color: 3, angle: 45 },
+  { x: 0.13, y: 0.18, kind: 'spark', color: 5, angle: 0 },
+  { x: 0.82, y: 0.06, kind: 'chip', color: 3, angle: -35 },
+  { x: 0.9, y: 0.15, kind: 'curl', color: 4, angle: 25 },
+  { x: 0.94, y: 0.27, kind: 'chip', color: 0, angle: 15 },
+  { x: 0.84, y: 0.33, kind: 'spark', color: 5, angle: 0 },
+  { x: 0.96, y: 0.42, kind: 'chip', color: 1, angle: -50 },
+  { x: 0.87, y: 0.22, kind: 'spark', color: 5, angle: 0 },
+  { x: 0.7, y: 0.03, kind: 'chip', color: 2, angle: 60 },
+  { x: 0.3, y: 0.13, kind: 'chip', color: 4, angle: -40 },
+];
+
+/** A soft warm glow behind the trophy fading into the navy, with confetti and streamers scattered around. */
+function VictoryBackdrop({ width, height }: { width: number; height: number }) {
+  const [glow, ...colors] = useThemeColors([
+    '--color-gold',
+    '--color-burgundy-light',
+    '--color-player-blue-light',
+    '--color-player-green',
+    '--color-player-yellow',
+    '--color-royal-light',
+    '--color-gold-light',
+  ]);
+  return (
+    <Svg pointerEvents="none" width={width} height={height} style={{ position: 'absolute' }}>
+      <Defs>
+        <RadialGradient id="victory-backdrop" cx={width / 2} cy={height * 0.24} r={width * 0.9} gradientUnits="userSpaceOnUse">
+          <Stop offset="0" stopColor={glow} stopOpacity={0.26} />
+          <Stop offset="0.4" stopColor={glow} stopOpacity={0.07} />
+          <Stop offset="1" stopColor={glow} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x={0} y={0} width={width} height={height} fill="url(#victory-backdrop)" />
+      {BACKDROP_CONFETTI.map(({ x, y, kind, color, angle }) => {
+        const fill = colors[color];
+        return (
+          <G key={`${x}-${y}`} transform={`translate(${x * width} ${y * height}) rotate(${angle})`} opacity={0.85}>
+            {kind === 'chip' && <Rect x={-4} y={-2.5} width={8} height={5} rx={1} fill={fill} />}
+            {kind === 'curl' && <Path d="M-10 -4 C-6 -10 -2 2 2 -4 C6 -10 10 2 14 -4" stroke={fill} strokeWidth={3} fill="none" strokeLinecap="round" />}
+            {kind === 'spark' && <Path d="M0 -6 L1.4 -1.4 L6 0 L1.4 1.4 L0 6 L-1.4 1.4 L-6 0 L-1.4 -1.4 Z" fill={fill} />}
+          </G>
+        );
+      })}
+    </Svg>
+  );
+}
+
 export function LudoVictoryScreen({ game, myColor, match, clock, onExit, onRestart }: LudoVictoryScreenProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [gold, onGold] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
   const standings = rankPlayers(game);
+  const entries = standingEntries(game, standings);
   const winner = standings[0].player;
   const earnerColor = myColor ?? match?.rewardColor;
   const viewer = standings.find((standing) => standing.player.color === (earnerColor ?? game.winner)) ?? standings[0];
   const rewards = match ? rewardsForPlace(match.mode, viewer.rank) : null;
-  const youWon = myColor !== undefined && winner.color === myColor;
-  const title = youWon ? 'You Win!' : `${winner.name} Wins!`;
+  // Your colour finished first, or (Multi-Color Mode) your partner colour did and you share 1st place.
+  const youWon = myColor !== undefined && viewer.player.color === myColor && viewer.rank === 1;
+  const lost = myColor !== undefined && !youWon;
+  const title = youWon ? 'GG! You Won! 🔥' : `${winner.name} Wins!`;
+  const tagline = lost ? 'Good game! Go again? 🎲' : "That's a W! 👑";
   const frameWidth = Math.min(width - 16, 440);
   const contentWidth = frameWidth - 28;
-  const stageHeight = TROPHY_SIZE + 24;
+  const frameHeight = height - insets.top - insets.bottom - 14;
+
+  // Everything fits on one screen: the trophy takes whatever height the rest leaves over, and on a
+  // phone too short even for the smallest trophy the whole column shrinks to fit (no scrolling).
+  const compact = entries.length > 2;
+  const ribbonWidth = Math.min(contentWidth + 8, 370);
+  const [area, setArea] = useState(0);
+  const [logoHeight, setLogoHeight] = useState(0);
+  const [restHeight, setRestHeight] = useState(0);
+  const measured = area > 0 && logoHeight > 0 && restHeight > 0;
+  const natural = logoHeight + restHeight + TROPHY_PADDING - TROPHY_OVERLAP;
+  const trophyHeight = Math.max(MIN_TROPHY_HEIGHT, Math.min(MAX_TROPHY_HEIGHT, area - natural));
+  const fit = measured ? Math.min(1, area / (natural + trophyHeight)) : 1;
+
+  const share = () => {
+    const message = youWon ? `GG! I just won a game of LudoQuest in ${clock}. Think you can beat me?` : `${winner.name} won our LudoQuest game in ${clock}!`;
+    Share.share({ message }).catch(() => undefined);
+  };
 
   return (
     <Animated.View
       entering={FadeIn.delay(SHOW_DELAY_MS).duration(duration.slow)}
       className="absolute inset-0 z-40 items-center bg-night-deep"
       style={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 8 }}>
-      <View className="flex-1 overflow-hidden rounded-card border-2 border-gold-line bg-gradient-night" style={{ width: frameWidth }}>
+      <View className="flex-1 overflow-hidden rounded-card border-2 border-gold-line bg-gradient-victory" style={{ width: frameWidth }}>
+        <VictoryBackdrop width={frameWidth} height={frameHeight} />
+        <BoardCorner side="left" size={frameWidth * 0.42} />
+        <BoardCorner side="right" size={frameWidth * 0.42} />
         <View pointerEvents="none" className="absolute inset-1 rounded-card-inner border border-gold-faint" />
-        <ScrollView contentContainerClassName="items-center gap-2.5 pt-3 pb-4" showsVerticalScrollIndicator={false}>
-          <Animated.View entering={enter.fade().delay(SHOW_DELAY_MS)}>
-            <LudoQuestLogo width={118} />
+
+        <View className="flex-1" onLayout={(event) => setArea(event.nativeEvent.layout.height)}>
+        <View className="items-center pt-2.5 pb-3" style={{ opacity: measured ? 1 : 0, transform: [{ scale: fit }], transformOrigin: 'top' }}>
+          <Animated.View
+            entering={enter.fade().delay(SHOW_DELAY_MS)}
+            className="z-10"
+            onLayout={(event) => setLogoHeight(event.nativeEvent.layout.height)}>
+            <LudoQuestLogo width={128} />
           </Animated.View>
 
-          <View className="items-center justify-center" style={{ width: contentWidth, height: stageHeight }}>
-            <RayBurst size={TROPHY_SIZE * 2.4} />
-            <Sparkles width={contentWidth} height={stageHeight} />
-            <Animated.View entering={enter.pop(2).delay(SHOW_DELAY_MS + 100)}>
-              <TrophyArt size={TROPHY_SIZE * 1.2} />
-            </Animated.View>
+          {/* The trophy sits on the ribbon, with rays and sparkles behind it. */}
+          <View className="w-full items-center" style={{ height: trophyHeight, marginTop: -12, marginBottom: -(TROPHY_OVERLAP - 12) }}>
+            {measured && (
+              <>
+                <View pointerEvents="none" className="absolute items-center justify-center" style={{ width: contentWidth, height: trophyHeight }}>
+                  <View className="absolute items-center justify-center opacity-50" style={{ width: trophyHeight * 1.7, height: trophyHeight * 1.7 }}>
+                    <RayBurst size={trophyHeight * 1.7} />
+                  </View>
+                  <Sparkles width={contentWidth} height={trophyHeight} />
+                </View>
+                <Animated.View entering={enter.pop(2).delay(SHOW_DELAY_MS + 100)}>
+                  <VictoryTrophy width={trophyHeight / MASCOT_ASPECT} />
+                </Animated.View>
+              </>
+            )}
           </View>
 
-          <Ribbon title={title} width={Math.min(contentWidth + 8, 360)} />
-          <Animated.View entering={enter.fade().delay(SHOW_DELAY_MS + 450)}>
-            <AppText variant="caption" tone="gold" align="center">
-              {youWon ? `All four tokens home in ${clock}` : `Match time ${clock}`}
+          <View className="items-center gap-2.5" onLayout={(event) => setRestHeight(event.nativeEvent.layout.height)}>
+          <VictoryRibbon title={title} tagline={tagline} width={ribbonWidth} />
+
+          <Animated.View
+            entering={enter.fade().delay(SHOW_DELAY_MS + 450)}
+            className="flex-row items-center gap-1.5 rounded-full border border-gold-line bg-navy-deep px-3.5 py-1">
+            <Timer size={14} color={gold} />
+            <AppText variant="caption" tone="heading">
+              Match Time: {clock}
             </AppText>
           </Animated.View>
 
-          <View className="gap-2" style={{ width: contentWidth }}>
-            {standings.map((standing, index) => (
-              <StandingRow key={standing.player.color} standing={standing} index={index} isYou={standing.player.color === myColor} />
+          <View className="gap-1.5" style={{ width: contentWidth }}>
+            {entries.map((entry, index) => (
+              <StandingRow
+                key={entry.player.color}
+                standing={entry}
+                index={index}
+                compact={compact}
+                isYou={myColor !== undefined && (entry.player.color === myColor || entry.partner === myColor)}
+              />
             ))}
           </View>
 
           {rewards && (
             <Animated.View
               entering={enter.fadeUp(8).delay(SHOW_DELAY_MS + 900)}
-              className="gap-2.5 rounded-card border border-gold-line bg-gradient-glass p-3"
+              className="rounded-card border border-gold-line bg-navy-deep px-3 pt-4 pb-3"
               style={{ width: contentWidth }}>
               <PanelTitle>{earnerColor === undefined ? `${winner.name}'s Rewards` : 'Rewards Earned'}</PanelTitle>
-              <View className="flex-row gap-2">
+              <View className="flex-row gap-2.5">
                 <RewardTile kind="coins" amount={rewards.coins} label="Coins" index={0} />
-                {rewards.gems > 0 && <RewardTile kind="gems" amount={rewards.gems} label={rewards.gems === 1 ? "Diamond" : "Diamonds"} index={1} />}
-                <RewardTile kind="score" amount={rewards.score} label="Score" index={2} />
+                {rewards.gems > 0 && <RewardTile kind="gems" amount={rewards.gems} label={rewards.gems === 1 ? 'Diamond' : 'Diamonds'} index={1} />}
+                <RewardTile kind="score" amount={rewards.score} label="Score Points" index={2} />
               </View>
             </Animated.View>
           )}
 
-          {/* Stacked full width so both labels fit on one line, even on narrow phones. */}
-          <Animated.View entering={enter.fadeUp(9).delay(SHOW_DELAY_MS + 1200)} className="gap-2.5" style={{ width: contentWidth }}>
-            {onRestart && <Button label="Play Again" icon={<RotateCcw size={18} color={onGold} />} onPress={onRestart} />}
-            <Button label="Back to Home" variant="outline" icon={<House size={18} color={gold} />} onPress={onExit} />
+          <Animated.View entering={enter.fadeUp(9).delay(SHOW_DELAY_MS + 1200)} className="flex-row items-center gap-2.5" style={{ width: contentWidth }}>
+            {onRestart ? (
+              <PlayAgainButton label="Play Again 🚀" icon={<RotateCcw size={20} color={onGold} strokeWidth={2.6} />} onPress={onRestart} />
+            ) : (
+              <PlayAgainButton label="Back to Home" icon={<House size={20} color={onGold} strokeWidth={2.6} />} onPress={onExit} />
+            )}
+            {onRestart && <RoundButton label="Back to Home" icon={<House size={22} color={gold} />} onPress={onExit} />}
+            <RoundButton label="Share result" icon={<Share2 size={22} color={gold} />} onPress={share} />
           </Animated.View>
-        </ScrollView>
+          </View>
+        </View>
+        </View>
       </View>
       <Confetti />
     </Animated.View>
