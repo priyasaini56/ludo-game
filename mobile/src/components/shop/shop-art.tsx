@@ -66,7 +66,7 @@ const PAWN_BODY = 'M11.5 46 C12.5 36 15.5 30 16.8 25 L23.2 25 C24.5 30 27.5 36 2
 const PORTRAIT = { cx: 20, cy: 14.5, r: 8.2 } as const;
 
 /** `photo`: a profile picture URL for the Profile Pawns medallion; the drawn portrait shows without one. */
-export function PawnArt({ color, style, width, photo }: { color: PlayerColor; style: PawnStyle; width: number; photo?: string | null }) {
+export function PawnArt({ color, style, width, photo, bot = false }: { color: PlayerColor; style: PawnStyle; width: number; photo?: string | null; bot?: boolean }) {
   const id = useSvgId('pawn');
   const [light, base, dark] = usePlayerShades()[color];
   const gold = useThemeColors(GOLD_TOKENS);
@@ -130,7 +130,23 @@ export function PawnArt({ color, style, width, photo }: { color: PlayerColor; st
             <Path d="M16.3 12.6 C16.3 8.4 23.7 8.4 23.7 12.6 C22.4 11 17.6 11 16.3 12.6 Z" fill={night} />
             <Circle cx={18.7} cy={13.6} r={0.45} fill={night} />
             <Circle cx={21.3} cy={13.6} r={0.45} fill={night} />
-            {photo && (
+            {bot && (
+              <G>
+                <Circle cx={PORTRAIT.cx} cy={PORTRAIT.cy} r={PORTRAIT.r} fill={night} />
+                <Path d="M20 9.6 V7.4" stroke={goldMid} strokeWidth={0.8} strokeLinecap="round" />
+                <Circle cx={20} cy={6.9} r={1} fill={light} stroke={goldMid} strokeWidth={0.4} />
+                <Rect x={14.4} y={9.6} width={11.2} height={8.6} rx={2.4} fill={base} stroke={light} strokeWidth={0.7} />
+                <Rect x={13.3} y={12.4} width={1.3} height={3} rx={0.6} fill={goldMid} />
+                <Rect x={25.4} y={12.4} width={1.3} height={3} rx={0.6} fill={goldMid} />
+                <Circle cx={17.9} cy={13.4} r={1.35} fill={white} />
+                <Circle cx={22.1} cy={13.4} r={1.35} fill={white} />
+                <Circle cx={18.1} cy={13.5} r={0.6} fill={night} />
+                <Circle cx={22.3} cy={13.5} r={0.6} fill={night} />
+                <Rect x={17.4} y={15.9} width={5.2} height={1.1} rx={0.55} fill={white} opacity={0.9} />
+                <Circle cx={PORTRAIT.cx} cy={PORTRAIT.cy} r={9} fill="none" stroke={base} strokeWidth={1.8} />
+              </G>
+            )}
+            {!bot && photo && (
               <G>
                 <SvgImage
                   href={{ uri: photo }}

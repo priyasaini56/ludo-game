@@ -5,7 +5,9 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
+  withSpring,
   withTiming,
   type AnimatableValue,
   type AnimationObject,
@@ -16,7 +18,7 @@ import { PAWN_ASPECT, PawnArt } from '@/components/shop/shop-art';
 import { DesignFrame } from '@/components/game/board-frame-designs';
 import { ROYAL_BOARD_VIEW, RoyalBoardDefs, RoyalBoardFace, useRoyalPalette } from '@/components/game/royal-board';
 import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } from '@/game/ludo-board-geometry';
-import { isSafeCell, stepsJustWalked, YARD, type LudoGame, type TokenRef } from '@/game/ludo-rules';
+import { currentPlayer, HOME, isSafeCell, sameSide, stepsJustWalked, trackCell, YARD, type LudoGame, type TokenRef } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { useAvatarUrl } from '@/services/avatar-service';
 import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
@@ -154,6 +156,25 @@ interface TokenShape {
 
 const CLASSIC_TOKEN: TokenShape = { height: 1.3, artWidth: 1, anchor: 0.78 };
 const SKIN_TOKEN: TokenShape = { height: 1.55, artWidth: 1.55 / PAWN_ASPECT, anchor: 0.86 };
+type TokenFx = 'flex' | 'party' | 'happy' | 'hype' | 'shiver' | 'dance';
+
+function tokenFx(game: LudoGame, color: PlayerColor, tokenIndex: number, position: number): TokenFx | null {
+  if (game.phase === 'finished') {
+    const winner = game.players.find((player) => player.color === game.winner);
+    const me = game.players.find((player) => player.color === color);
+    return winner && me && sameSide(me, winner) ? 'dance' : null;
+  }
+  const move = game.lastMove;
+  if (move && move.action === game.actionCount && move.color === color && move.tokenIndex === tokenIndex) {
+    if (game.event?.type === 'capture') return 'flex';
+    if (game.event?.type === 'home' || position === HOME) return 'party';
+    const cell = trackCell(color, move.to);
+    return cell !== null && isSafeCell(cell) ? 'happy' : null;
+  }
+  if (game.event?.type === 'three-sixes' && game.event.color === color) return 'shiver';
+  if (game.phase === 'move' && game.dice === 6 && currentPlayer(game).color === color && position !== HOME) return 'hype';
+  return null;
+}
 
 interface TokenProps {
   color: PlayerColor;
@@ -161,11 +182,16 @@ interface TokenProps {
   pawnStyle: PawnStyle | null;
   /** Whose profile picture fills a Profile Pawns medallion; undefined keeps the drawn portrait. */
   photoUserId: string | undefined;
+  /** A computer player's pawn: the Profile Pawns medallion shows a robot. */
+  bot: boolean;
   tokenIndex: number;
   /** Position along the token's route (see ludo-rules); walking forward animates cell by cell. */
   position: number;
   /** When this token is captured, wait this long (the attacker walking over) before it flies home. */
   captureDelayMs: number;
+  /** Its reaction to the latest action, and that action's number (so the same reaction can replay). */
+  fx: TokenFx | null;
+  fxKey: number;
   shades: Shades;
   /** Centre of the token's cell, in pixels. */
   x: number;
@@ -182,7 +208,7 @@ function inOrder<T extends AnimatableValue>(steps: AnimationObject<T>[] | T[]): 
   return withSequence(...(steps as T[]));
 }
 
-function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+function BoardToken({ color, pawnStyle, photoUserId, bot, tokenIndex, position, captureDelayMs, fx, fxKey, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
   const shape = pawnStyle ? SKIN_TOKEN : CLASSIC_TOKEN;
   const photo = useAvatarUrl(pawnStyle === 'profile' ? photoUserId : undefined);
   const anchor = shape.anchor;
@@ -191,6 +217,13 @@ function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captu
   const left = useSharedValue(x - width / 2);
   const top = useSharedValue(y - height * anchor);
   const hop = useSharedValue(0);
+  /** Reactions layered on top of the walk: a jump, a spin, squash & stretch, a side-to-side shake, an idle bob. */
+  const jump = useSharedValue(0);
+  const spin = useSharedValue(0);
+  const squashX = useSharedValue(1);
+  const squashY = useSharedValue(1);
+  const shake = useSharedValue(0);
+  const bob = useSharedValue(0);
   const previous = useRef(position);
 
   useEffect(() => {
@@ -218,11 +251,25 @@ function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captu
     }
 
     if (walked < 1 || walked > MAX_WALK) {
-      // Placing, fanning out or being captured: glide straight there.
-      const delay = position === YARD && from !== YARD ? captureDelayMs : 0;
+      const captured = position === YARD && from !== YARD;
+      if (captured) {
+        // Knocked out: a dizzy shake when the attacker lands, then it spins away home in an arc and pops back up.
+        const flyMs = 560;
+        const fly = { duration: flyMs, easing: Easing.inOut(Easing.cubic) };
+        shake.set(withDelay(captureDelayMs, inOrder([4, -4, 3, -3, 0].map((dx) => withTiming(dx * (cellSize / 30), { duration: 40 })))));
+        const launch = captureDelayMs + 200;
+        left.set(withDelay(launch, withTiming(targetLeft, fly)));
+        top.set(withDelay(launch, withTiming(targetTop, fly)));
+        jump.set(withDelay(launch, withSequence(withTiming(-cellSize * 2.2, { duration: flyMs / 2, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: flyMs / 2, easing: Easing.in(Easing.quad) }))));
+        spin.set(withDelay(launch, withSequence(withTiming(720, { duration: flyMs, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 0 }))));
+        squashX.set(withDelay(launch, withSequence(withTiming(0.6, { duration: flyMs / 2 }), withSpring(1, { damping: 6, stiffness: 220 }))));
+        squashY.set(withDelay(launch, withSequence(withTiming(0.6, { duration: flyMs / 2 }), withSpring(1, { damping: 6, stiffness: 220 }))));
+        return;
+      }
+      // Placing or fanning out: glide straight there.
       const settle = { duration: duration.base, easing: easing.standard };
-      left.set(withDelay(delay, withTiming(targetLeft, settle)));
-      top.set(withDelay(delay, withTiming(targetTop, settle)));
+      left.set(withTiming(targetLeft, settle));
+      top.set(withTiming(targetTop, settle));
       return;
     }
 
@@ -244,18 +291,99 @@ function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captu
         ]),
       ),
     );
+    // Stretch on the way up, squash on landing, then settle: cartoon-style bounce on every cell.
+    const stretch = (up: number, land: number) =>
+      inOrder(
+        stops.flatMap(() => [
+          withTiming(up, { duration: duration.tokenStep * 0.5 }),
+          withTiming(land, { duration: duration.tokenStep * 0.3 }),
+          withTiming(1, { duration: duration.tokenStep * 0.2 }),
+        ]),
+      );
+    squashY.set(stretch(1.1, 0.84));
+    squashX.set(stretch(0.92, 1.14));
     // The knock sound starts early so it is heard on the landing; the buzz is instant, so it fires on landing.
     const timers = stops.flatMap((_, step) => {
       const landing = (step + 1) * duration.tokenStep;
       return [setTimeout(() => playSound('move'), Math.max(0, landing - SOUND_LEAD_MS)), setTimeout(tapFeedback, landing)];
     });
     return () => timers.forEach(clearTimeout);
-  }, [position, x, y, width, height, anchor, cellSize, color, tokenIndex, captureDelayMs, left, top, hop]);
+  }, [position, x, y, width, height, anchor, cellSize, color, tokenIndex, captureDelayMs, left, top, hop, jump, spin, squashX, squashY, shake]);
 
-  const style = useAnimatedStyle(() => ({ left: left.get(), top: top.get(), transform: [{ translateY: hop.get() }] }));
+  // The reaction plays once the move has walked in (captureDelayMs is how long the walk takes).
+  useEffect(() => {
+    if (!fx) return;
+    const wait = fx === 'hype' || fx === 'shiver' ? tokenIndex * 70 : captureDelayMs + 60;
+    const up = (lift: number, ms: number) => [
+      withTiming(-cellSize * lift, { duration: ms, easing: Easing.out(Easing.quad) }),
+      withTiming(0, { duration: ms, easing: Easing.in(Easing.quad) }),
+    ];
+    const pulse = (to: number, ms: number) => withSequence(withTiming(to, { duration: ms }), withSpring(1, { damping: 5, stiffness: 240 }));
+    switch (fx) {
+      case 'flex':
+        // Victory flex: big jump with a full spin and a puffed-up chest.
+        jump.set(withDelay(wait, inOrder(up(1.1, 230))));
+        spin.set(withDelay(wait, withSequence(withTiming(360, { duration: 460, easing: Easing.out(Easing.cubic) }), withTiming(0, { duration: 0 }))));
+        squashX.set(withDelay(wait + 460, pulse(1.3, 120)));
+        squashY.set(withDelay(wait + 460, pulse(1.3, 120)));
+        break;
+      case 'party':
+        // Made it home: two happy jumps and a double twirl.
+        jump.set(withDelay(wait, inOrder([...up(1, 200), ...up(0.7, 160)])));
+        spin.set(withDelay(wait, withSequence(withTiming(720, { duration: 720, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 0 }))));
+        break;
+      case 'happy':
+        // Safe on a star: a little hop and a cheeky side-to-side wiggle.
+        jump.set(withDelay(wait, inOrder(up(0.35, 120))));
+        spin.set(withDelay(wait, inOrder([14, -14, 10, -10, 0].map((deg) => withTiming(deg, { duration: 90 })))));
+        break;
+      case 'hype':
+        // A 6! Every pawn of that player bounces, ready to go.
+        jump.set(withDelay(wait, inOrder([...up(0.45, 130), ...up(0.3, 110)])));
+        squashY.set(withDelay(wait, inOrder([withTiming(1.12, { duration: 130 }), withTiming(0.88, { duration: 110 }), withTiming(1.08, { duration: 110 }), withSpring(1, { damping: 6 })])));
+        break;
+      case 'shiver':
+        // Three 6s: the pawns shiver in shock.
+        shake.set(withDelay(wait, inOrder([2.5, -2.5, 2.5, -2.5, 2.5, -2.5, 2.5, -2.5, 0].map((dx) => withTiming(dx, { duration: 45 })))));
+        squashY.set(withDelay(wait, pulse(0.85, 180)));
+        break;
+      case 'dance':
+        // The winners dance until the game screen closes.
+        jump.set(withDelay(wait, withRepeat(withSequence(...up(0.4, 180), withTiming(0, { duration: 160 })), -1)));
+        spin.set(withDelay(wait, withRepeat(withSequence(withTiming(12, { duration: 260 }), withTiming(-12, { duration: 260 })), -1, true)));
+        break;
+    }
+    return () => {
+      if (fx === 'dance') {
+        jump.set(withTiming(0, { duration: 150 }));
+        spin.set(withTiming(0, { duration: 150 }));
+      }
+    };
+  }, [fx, fxKey, tokenIndex, captureDelayMs, cellSize, jump, spin, squashX, squashY, shake]);
+
+  // A pawn you can move bobs gently, saying "pick me!".
+  useEffect(() => {
+    if (!movable) {
+      bob.set(withTiming(0, { duration: 120 }));
+      return;
+    }
+    bob.set(withDelay(tokenIndex * 90, withRepeat(withSequence(withTiming(-cellSize * 0.14, { duration: 300, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: 300, easing: Easing.in(Easing.quad) })), -1)));
+  }, [movable, tokenIndex, cellSize, bob]);
+
+  const style = useAnimatedStyle(() => ({
+    left: left.get(),
+    top: top.get(),
+    transform: [
+      { translateX: shake.get() },
+      { translateY: hop.get() + jump.get() + bob.get() },
+      { rotate: `${spin.get()}deg` },
+      { scaleX: squashX.get() },
+      { scaleY: squashY.get() },
+    ],
+  }));
 
   return (
-    <Animated.View className="absolute" style={[{ width, height, zIndex: movable ? 3 : 2 }, style]}>
+    <Animated.View className="absolute" style={[{ width, height, zIndex: movable ? 3 : 2, transformOrigin: ['50%', `${anchor * 100}%`, 0] }, style]}>
       {movable && (
         <View
           pointerEvents="none"
@@ -272,7 +400,7 @@ function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captu
         accessibilityState={{ disabled: !movable }}>
         {pawnStyle ? (
           <View className="items-center" style={{ width, height }}>
-            <PawnArt color={color} style={pawnStyle} width={width * shape.artWidth} photo={photo} />
+            <PawnArt color={color} style={pawnStyle} width={width * shape.artWidth} photo={photo} bot={bot} />
           </View>
         ) : (
           <PawnIcon color={color} shades={shades} width={width} />
@@ -295,6 +423,8 @@ export interface LudoBoardProps {
     pawnColors: readonly PlayerColor[];
     /** Profile Pawns: whose picture each colour's medallion shows; colours left out keep the drawn portrait. */
     photos?: Partial<Record<PlayerColor, string>>;
+    /** Profile Pawns: computer players' colours, whose medallions show a little robot. */
+    bots?: readonly PlayerColor[];
   };
 }
 
@@ -369,9 +499,12 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: Ludo
               color={color}
               pawnStyle={pawnStyle && skin?.pawnColors.includes(color) ? pawnStyle : null}
               photoUserId={skin?.photos?.[color]}
+              bot={skin?.bots?.includes(color) ?? false}
               tokenIndex={tokenIndex}
               position={position}
               captureDelayMs={captureDelayMs}
+              fx={tokenFx(game, color, tokenIndex, position)}
+              fxKey={game.actionCount}
               shades={shades}
               x={x}
               y={y}

@@ -7,7 +7,9 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
+  withRepeat,
   withSequence,
+  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -16,6 +18,7 @@ import Svg, { Ellipse, Path } from 'react-native-svg';
 
 import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { Dice } from '@/components/game/dice';
+import { ReactionBubble, VibeStickers } from '@/components/game/board-fx';
 import { LudoBoard } from '@/components/game/ludo-board';
 import { ThemeTint } from '@/components/shop/shop-art';
 import { LudoVictoryScreen } from '@/components/game/ludo-victory-screen';
@@ -44,7 +47,7 @@ import {
   type TokenRef,
 } from '@/game/ludo-rules';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
-import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReaction } from '@/hooks/use-online-ludo-game';
+import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence } from '@/hooks/use-online-ludo-game';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { getCachedUser } from '@/services/auth-service';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
@@ -62,15 +65,6 @@ const BADGE_ROW_HEIGHT = 40;
 const BADGE_ROW_GAP = 3;
 /** The turn banner keeps one height (two lines of hint), so the board above never shifts when the hint changes. */
 const TURN_BANNER_HEIGHT = 64;
-/** Reactions show over the middle of the sender's yard: 3 cells in from that corner of the 15-cell board. */
-const YARD_CENTRE = 3 / 15;
-const REACTION_BUBBLE_SIZE = 58;
-const REACTION_CORNER: Record<PlayerColor, readonly [x: number, y: number]> = {
-  red: [YARD_CENTRE, YARD_CENTRE],
-  green: [1 - YARD_CENTRE, YARD_CENTRE],
-  yellow: [1 - YARD_CENTRE, 1 - YARD_CENTRE],
-  blue: [YARD_CENTRE, 1 - YARD_CENTRE],
-};
 const DIE_BOUNCES = [
   [35, 40, 12],
   [50, 60, 8],
@@ -591,26 +585,59 @@ function ConfettiPiece({ emoji, index, motion, size, delayMs }: { emoji: string;
   );
 }
 
+const MOMENT_BANNER_MS = 1500;
+function MomentBanner({ moment, onDone }: { moment: Moment; onDone: () => void }) {
+  const fx = MOMENT_FX[moment.kind];
+  const onGold = moment.kind === 'home';
+  const pop = useSharedValue(0);
+  const wiggle = useSharedValue(0);
+  useEffect(() => {
+    pop.set(withSequence(withSpring(1, { damping: 9, stiffness: 260 }), withDelay(MOMENT_BANNER_MS - 550, withTiming(0, { duration: 200 }))));
+    wiggle.set(withDelay(100, withRepeat(withSequence(withTiming(1, { duration: 90 }), withTiming(-1, { duration: 90 }), withTiming(0, { duration: 90 })), 2)));
+  }, [pop, wiggle]);
+  const doneRef = useRef(onDone);
+  useEffect(() => {
+    doneRef.current = onDone;
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => doneRef.current(), MOMENT_BANNER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, pop.get() * 1.5),
+    transform: [{ translateY: (1 - pop.get()) * 12 }, { scale: 0.7 + pop.get() * 0.3 }],
+  }));
+  const heroStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${wiggle.get() * 18}deg` }] }));
+  return (
+    <View pointerEvents="none" className="absolute inset-x-0 items-center" style={{ bottom: '100%', marginBottom: 4 }}>
+      <Animated.View
+        accessibilityLiveRegion="polite"
+        className={cn('h-8 flex-row items-center gap-1.5 rounded-full border-2 px-3', MOMENT_PILL[moment.kind])}
+        style={pillStyle}>
+        <Animated.View style={heroStyle}>
+          <AppText style={{ fontSize: 16, lineHeight: 20 }} accessibilityElementsHidden>
+            {fx.hero}
+          </AppText>
+        </Animated.View>
+        <AppText variant="label" tone={onGold ? 'onGold' : 'heading'} numberOfLines={1}>
+          {moment.title}
+        </AppText>
+      </Animated.View>
+    </View>
+  );
+}
+
 function MomentBurst({ moment, delayMs, size }: { moment: Moment; delayMs: number; size: number }) {
   const fx = MOMENT_FX[moment.kind];
   const sparkColor = useThemeColor(fx.spark);
   const burst = useSharedValue(0);
-  const pop = useSharedValue(0);
   useEffect(() => {
     burst.set(withDelay(delayMs, withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) })));
-    pop.set(withDelay(delayMs, withSequence(withTiming(1, { duration: duration.base, easing: easing.standard }), withDelay(850, withTiming(0, { duration: duration.base })))));
-  }, [burst, pop, delayMs]);
+  }, [burst, delayMs]);
   const ringStyle = useAnimatedStyle(() => {
     const b = burst.get();
     return { opacity: b > 0 ? (1 - b) * 0.9 : 0, transform: [{ scale: 0.3 + b * 1.5 }] };
   });
-  const pillStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, pop.get()), transform: [{ scale: 0.4 + pop.get() * 0.6 }] }));
-  // The emoji overshoots with the pop and wiggles while it settles.
-  const heroStyle = useAnimatedStyle(() => {
-    const p = pop.get();
-    return { opacity: Math.min(1, p), transform: [{ scale: 0.2 + p * 0.95 }, { rotate: `${Math.sin(p * Math.PI * 3) * 14}deg` }] };
-  });
-  const onGold = moment.kind === 'home';
 
   return (
     <View pointerEvents="none" className="absolute inset-0 items-center justify-center" style={MOMENT_LAYER}>
@@ -632,19 +659,6 @@ function MomentBurst({ moment, delayMs, size }: { moment: Moment; delayMs: numbe
           ))}
         </>
       )}
-      <Animated.View style={heroStyle}>
-        <AppText style={{ fontSize: 52, lineHeight: 62 }} accessibilityElementsHidden>
-          {fx.hero}
-        </AppText>
-      </Animated.View>
-      <Animated.View className={cn('items-center rounded-card border-2 px-5 py-2', MOMENT_PILL[moment.kind])} style={pillStyle}>
-        <AppText variant="h2" tone={onGold ? 'onGold' : 'heading'} raised={!onGold}>
-          {moment.title}
-        </AppText>
-        <AppText variant="caption" tone={onGold ? 'onGold' : 'soft'} numberOfLines={1}>
-          {moment.subtitle}
-        </AppText>
-      </Animated.View>
     </View>
   );
 }
@@ -683,36 +697,6 @@ function turnHint(game: LudoGame, controller: LudoGameController, isMyTurn: bool
     return onlyChoice(game, legalMoves(game)) === null ? `You rolled ${game.dice ?? ''}. Tap a glowing token to move.` : `You rolled ${game.dice ?? ''}. Moving...`;
   }
   return eventMessage(game, myColor) ?? motivation(game, myColor);
-}
-
-function ReactionBubble({ reaction, boardSize }: { reaction: ShownReaction; boardSize: number }) {
-  const opacity = useSharedValue(0);
-  useEffect(() => {
-    opacity.set(
-      withSequence(
-        withTiming(1, { duration: duration.fast }),
-        withDelay(REACTION_SHOW_MS - duration.fast - 400, withTiming(0, { duration: 400 })),
-      ),
-    );
-  }, [opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  const [x, y] = REACTION_CORNER[reaction.color];
-  return (
-    <Animated.View
-      pointerEvents="none"
-      className={cn('absolute z-10 items-center justify-center rounded-full border-2 bg-glass shadow-glow-gold', PLAYER_BORDER[reaction.color])}
-      style={[
-        {
-          width: REACTION_BUBBLE_SIZE,
-          height: REACTION_BUBBLE_SIZE,
-          left: x * boardSize - REACTION_BUBBLE_SIZE / 2,
-          top: y * boardSize - REACTION_BUBBLE_SIZE / 2,
-        },
-        style,
-      ]}>
-      <AppText style={{ fontSize: 30, lineHeight: 38 }}>{reaction.emoji}</AppText>
-    </Animated.View>
-  );
 }
 
 function EmojiPicker({ onPick }: { onPick: (emoji: ReactionEmoji) => void }) {
@@ -891,6 +875,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
     return myColor !== undefined && isMine(game, seat.color, myColor) ? getCachedUser()?.id : undefined;
   };
   /** Profile Pawns: each player's medallion shows their own picture, when they have one. */
+  const botColors = game.players.filter((seat) => seat.kind === 'bot').map((seat) => seat.color);
   const pawnPhotos: Partial<Record<PlayerColor, string>> = {};
   for (const seat of game.players) {
     const photoId = photoIdFor(seat);
@@ -899,6 +884,18 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   const moment = momentFor(game, myColor);
   /** How long the token from the latest move is still walking. */
   const walkMs = stepsJustWalked(game) * duration.tokenStep;
+  const [bannerMoment, setBannerMoment] = useState<{ moment: Moment; key: number } | null>(null);
+  const momentRef = useRef(moment);
+  useEffect(() => {
+    momentRef.current = moment;
+  });
+  useEffect(() => {
+    const current = momentRef.current;
+    if (!current) return;
+    const key = game.actionCount;
+    const show = setTimeout(() => setBannerMoment({ moment: current, key }), walkMs);
+    return () => clearTimeout(show);
+  }, [game.actionCount, walkMs]);
   const [victoryFor, setVictoryFor] = useState<number | null>(null);
   useEffect(() => {
     if (game.phase !== 'finished') return;
@@ -953,10 +950,11 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
                   size={boardSize}
                   movableTokens={movable}
                   onMoveToken={controller.move}
-                  skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors, photos: pawnPhotos }}
+                  skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors, photos: pawnPhotos, bots: botColors }}
                 />
+                <VibeStickers game={game} boardSize={boardSize} delayMs={walkMs} />
                 {moment && <MomentBurst key={game.actionCount} moment={moment} delayMs={walkMs} size={boardSize} />}
-                {Object.values(reactions.shown).map((reaction) => reaction && <ReactionBubble key={reaction.id} reaction={reaction} boardSize={boardSize} />)}
+                {Object.values(reactions.shown).map((reaction) => reaction && <ReactionBubble key={reaction.id} reaction={reaction} boardSize={boardSize} showMs={REACTION_SHOW_MS} />)}
               </View>
               <View className="flex-row gap-2">
                 {badge('blue')}
@@ -989,6 +987,13 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
             <Dice value={game.lastRoll?.value ?? 6} size={22} />
           </View>
           <Laurel mirrored />
+          {bannerMoment && (
+            <MomentBanner
+              key={bannerMoment.key}
+              moment={bannerMoment.moment}
+              onDone={() => setBannerMoment((shown) => (shown?.key === bannerMoment.key ? null : shown))}
+            />
+          )}
         </View>
 
         <View className="w-full flex-row items-center justify-between px-1">
