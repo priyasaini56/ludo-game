@@ -28,6 +28,7 @@ import { useThemeColors } from '@/hooks/use-theme-color';
 import { useRoomPresence } from '@/hooks/use-online-ludo-game';
 import { defaultColors } from '@/game/ludo-rules';
 import { getCachedUser } from '@/services/auth-service';
+import { inviteMessage } from '@/services/invite-service';
 import { rememberFriends } from '@/services/player-service';
 import {
   exitRoom,
@@ -194,8 +195,7 @@ export default function WaitingRoomScreen() {
 
   const shareInvite = () => {
     if (!room) return;
-    const kind = teamUp ? 'Team Up room' : multi ? 'Multi-Color room' : 'room';
-    void Share.share({ message: `Join my LudoQuest ${kind} "${room.name}" with code ${room.code}` });
+    void Share.share({ message: inviteMessage(room) });
   };
 
   const moveToOtherTeam = (player: RoomPlayer, current: Team) =>

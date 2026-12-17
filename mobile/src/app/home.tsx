@@ -18,6 +18,7 @@ import { FormMessage } from '@/components/ui/form-message';
 import { Screen } from '@/components/ui/screen';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { getCachedUser, restoreSession, verifySession, type User } from '@/services/auth-service';
+import { takePendingInvite } from '@/services/invite-service';
 import { fetchMyRecord, goOnline, markWelcomeKitSeen, shouldShowWelcomeKit, type PlayerRecord } from '@/services/player-service';
 import { fetchMyRooms, type MyRoom, type Room } from '@/services/room-service';
 
@@ -91,6 +92,14 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
+  }, [user]);
+
+  // An invite link opened before logging in waits until now, then goes straight to that room.
+  useEffect(() => {
+    if (!user) return;
+    void takePendingInvite().then((code) => {
+      if (code) router.push({ pathname: '/join/[code]', params: { code } });
+    });
   }, [user]);
 
   // Show this player as online, and refresh score and wallet whenever home regains focus (e.g. after a game).
