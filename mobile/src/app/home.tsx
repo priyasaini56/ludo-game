@@ -158,6 +158,7 @@ export default function HomeScreen() {
         </View>
       }>
       <HomeTopBar
+        userId={user.id}
         name={user.name}
         stats={stats}
         onAction={announceComingSoon}
@@ -167,6 +168,7 @@ export default function HomeScreen() {
 
       {hostedRoom && (
         <RejoinBanner
+          hostId={hostedRoom.room.hostId}
           roomName={hostedRoom.room.name}
           code={hostedRoom.room.code}
           playing={hostedRoom.room.status === 'playing'}

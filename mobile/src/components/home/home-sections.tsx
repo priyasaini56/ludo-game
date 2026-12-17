@@ -23,6 +23,8 @@ import Animated from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { RayBurst, RewardArt, Sparkles } from '@/components/game/ludo-victory-screen';
+import { AvatarPhoto } from '@/components/player/avatar-photo';
+import { HostAvatar } from '@/components/player/host-avatar';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
@@ -113,6 +115,7 @@ function IconButton({ icon: Icon, label, color, dot, onPress }: {
 }
 
 export interface HomeTopBarProps {
+  userId: string;
   name: string;
   stats: PlayerStats;
   onAction: (action: TopBarAction) => void;
@@ -120,7 +123,7 @@ export interface HomeTopBarProps {
   onOpenSettings: () => void;
 }
 
-export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSettings }: HomeTopBarProps) {
+export function HomeTopBar({ userId, name, stats, onAction, onOpenProfile, onOpenSettings }: HomeTopBarProps) {
   const [gold, text] = useThemeColors(['--color-gold-light', '--color-text']);
   const initial = name.trim().charAt(0).toUpperCase() || '?';
 
@@ -130,10 +133,11 @@ export function HomeTopBar({ name, stats, onAction, onOpenProfile, onOpenSetting
       accessibilityRole="button"
       accessibilityLabel="Open your profile"
       className="h-13 w-13 rounded-full bg-gradient-gold-rim p-0.5 shadow-glow-gold">
-      <View className="flex-1 items-center justify-center rounded-full bg-navy">
+      <View className="flex-1 items-center justify-center overflow-hidden rounded-full bg-navy">
         <AppText variant="h2" tone="heading">
           {initial}
         </AppText>
+        <AvatarPhoto userId={userId} />
       </View>
       <View className="absolute bottom-0 left-0 h-3.5 w-3.5 rounded-full border-2 border-night-deep bg-success" />
     </BouncyPressable>
@@ -256,6 +260,8 @@ function GameModeCard({ title, tagline, icon: Icon, face, line, accent, onPress 
 }
 
 export interface RejoinBannerProps {
+  /** The host (this player): their picture fills the ring. */
+  hostId: string;
   roomName: string;
   code: string;
   /** The game has started (otherwise the room is still in its lobby). */
@@ -264,7 +270,7 @@ export interface RejoinBannerProps {
 }
 
 /** Reminds a host of the room they stepped away from but never closed, with a one-tap way back in. */
-export function RejoinBanner({ roomName, code, playing, onRejoin }: RejoinBannerProps) {
+export function RejoinBanner({ hostId, roomName, code, playing, onRejoin }: RejoinBannerProps) {
   const [gold, onGold] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
   const heading = playing ? 'Your game is still on' : 'Your room is waiting';
 
@@ -276,11 +282,7 @@ export function RejoinBanner({ roomName, code, playing, onRejoin }: RejoinBanner
         accessibilityLabel={`${heading}: ${roomName}, code ${code}. Rejoin`}
         className="h-14 flex-row items-center gap-2.5 overflow-hidden rounded-input border border-gold-line bg-gradient-glass pr-1.5 pl-2 shadow-soft">
         <View pointerEvents="none" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-gold" />
-        <View className="h-9 w-9 rounded-full bg-gradient-gold-rim p-0.5">
-          <View className="flex-1 items-center justify-center rounded-full border border-gold-deep bg-navy-deep">
-            <Crown size={16} color={gold} fill={gold} />
-          </View>
-        </View>
+        <HostAvatar userId={hostId} size={36} crown fallback={<Crown size={16} color={gold} fill={gold} />} />
 
         <View className="min-w-0 flex-1">
           <AppText variant="label" numberOfLines={1}>

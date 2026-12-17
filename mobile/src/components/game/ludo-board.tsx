@@ -18,6 +18,7 @@ import { ROYAL_BOARD_VIEW, RoyalBoardDefs, RoyalBoardFace, useRoyalPalette } fro
 import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } from '@/game/ludo-board-geometry';
 import { isSafeCell, stepsJustWalked, YARD, type LudoGame, type TokenRef } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
+import { useAvatarUrl } from '@/services/avatar-service';
 import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
 import { isStarter, type BoardItem, type PawnItem, type PawnStyle } from '@/services/shop-service';
 import { duration, easing } from '@/theme/motion';
@@ -158,6 +159,8 @@ interface TokenProps {
   color: PlayerColor;
   /** The equipped pawn set, or null for the classic pawn. */
   pawnStyle: PawnStyle | null;
+  /** Whose profile picture fills a Profile Pawns medallion; undefined keeps the drawn portrait. */
+  photoUserId: string | undefined;
   tokenIndex: number;
   /** Position along the token's route (see ludo-rules); walking forward animates cell by cell. */
   position: number;
@@ -179,8 +182,9 @@ function inOrder<T extends AnimatableValue>(steps: AnimationObject<T>[] | T[]): 
   return withSequence(...(steps as T[]));
 }
 
-function BoardToken({ color, pawnStyle, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+function BoardToken({ color, pawnStyle, photoUserId, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
   const shape = pawnStyle ? SKIN_TOKEN : CLASSIC_TOKEN;
+  const photo = useAvatarUrl(pawnStyle === 'profile' ? photoUserId : undefined);
   const anchor = shape.anchor;
   const width = cellSize * 0.95 * scale;
   const height = width * shape.height;
@@ -268,7 +272,7 @@ function BoardToken({ color, pawnStyle, tokenIndex, position, captureDelayMs, sh
         accessibilityState={{ disabled: !movable }}>
         {pawnStyle ? (
           <View className="items-center" style={{ width, height }}>
-            <PawnArt color={color} style={pawnStyle} width={width * shape.artWidth} />
+            <PawnArt color={color} style={pawnStyle} width={width * shape.artWidth} photo={photo} />
           </View>
         ) : (
           <PawnIcon color={color} shades={shades} width={width} />
@@ -284,8 +288,14 @@ export interface LudoBoardProps {
   /** Tokens that can move now (empty when it isn't this phone's move); in Multi-Color Mode, of either colour. */
   movableTokens: readonly TokenRef[];
   onMoveToken: (token: TokenRef) => void;
-  /** The player's equipped board and pawn set; pawns are dressed only for `pawnColors` (this phone's own colours). */
-  skin?: { board: BoardItem; pawn: PawnItem; pawnColors: readonly PlayerColor[] };
+  /** The player's equipped board and pawn set; pawns are dressed only for `pawnColors`. */
+  skin?: {
+    board: BoardItem;
+    pawn: PawnItem;
+    pawnColors: readonly PlayerColor[];
+    /** Profile Pawns: whose picture each colour's medallion shows; colours left out keep the drawn portrait. */
+    photos?: Partial<Record<PlayerColor, string>>;
+  };
 }
 
 /** How thick the skin's frame is, in pixels. */
@@ -358,6 +368,7 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: Ludo
               key={`${color}-${tokenIndex}`}
               color={color}
               pawnStyle={pawnStyle && skin?.pawnColors.includes(color) ? pawnStyle : null}
+              photoUserId={skin?.photos?.[color]}
               tokenIndex={tokenIndex}
               position={position}
               captureDelayMs={captureDelayMs}

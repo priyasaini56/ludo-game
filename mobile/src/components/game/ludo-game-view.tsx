@@ -19,6 +19,7 @@ import { Dice } from '@/components/game/dice';
 import { LudoBoard } from '@/components/game/ludo-board';
 import { ThemeTint } from '@/components/shop/shop-art';
 import { LudoVictoryScreen } from '@/components/game/ludo-victory-screen';
+import { AvatarPhoto } from '@/components/player/avatar-photo';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ import {
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReaction } from '@/hooks/use-online-ludo-game';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
+import { getCachedUser } from '@/services/auth-service';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
 import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
 import { useEquippedItems } from '@/services/shop-service';
@@ -152,7 +154,14 @@ function Laurel({ mirrored = false, height = 32 }: { mirrored?: boolean; height?
 }
 
 /** `away`: an online player who has stepped out of the game (they can rejoin). */
-function PlayerBadge({ player, active, isYou, away = false }: { player: LudoPlayer | undefined; active: boolean; isYou: boolean; away?: boolean }) {
+function PlayerBadge({ player, photoId, active, isYou, away = false }: {
+  player: LudoPlayer | undefined;
+  /** Whose profile picture fills the circle; undefined shows the initial (or the robot for the computer). */
+  photoId: string | undefined;
+  active: boolean;
+  isYou: boolean;
+  away?: boolean;
+}) {
   const [gold, soft] = useThemeColors(['--color-gold-light', '--color-text-soft']);
   if (!player) return <View className="flex-1" />;
   const initial = player.name.trim().charAt(0).toUpperCase() || '?';
@@ -165,8 +174,9 @@ function PlayerBadge({ player, active, isYou, away = false }: { player: LudoPlay
         away && 'opacity-60',
       )}
       style={{ height: BADGE_ROW_HEIGHT }}>
-      <View className={cn('h-8 w-8 items-center justify-center rounded-full border-2', PLAYER_BORDER[player.color], PLAYER_FILL[player.color])}>
+      <View className={cn('h-8 w-8 items-center justify-center overflow-hidden rounded-full border-2', PLAYER_BORDER[player.color], PLAYER_FILL[player.color])}>
         {player.kind === 'bot' ? <Bot size={16} color={soft} /> : <AppText variant="label">{initial}</AppText>}
+        <AvatarPhoto userId={photoId} />
       </View>
       <View className="flex-1">
         <AppText variant="label" numberOfLines={1}>
@@ -866,17 +876,26 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
       ? player.kind === 'human'
       : me !== undefined && sameSide(player, me) && player.kind === me.kind && player.userId === me.userId;
   const movable = controller.canAct ? legalMoves(game) : [];
-  // This player's pawn set is worn by their own tokens and by the computer's; in Pass & Play everyone shares this phone,
-  // so every human wears it too. Other online players keep the classic pawns.
-  const pawnColors = game.players
-    .filter((seat) => seat.kind === 'bot' || (myColor === undefined ? seat.kind === 'human' : isMine(game, seat.color, myColor)))
-    .map((seat) => seat.color);
+  // The equipped pawn set dresses every pawn on this phone's board: all four colours, the computer's and other players' too.
+  const pawnColors = game.players.map((seat) => seat.color);
   // The board takes all the room left between the race panel and the bottom dock, minus a badge row above and below.
   const boardSize = Math.floor(Math.min(boardArea.width, boardArea.height - 2 * (BADGE_ROW_HEIGHT + BADGE_ROW_GAP), MAX_BOARD_SIZE));
   const byColor = (color: PlayerColor) => game.players.find((candidate) => candidate.color === color);
   /** Online players who are seated but not on the board right now. */
   const myUserId = myColor ? byColor(myColor)?.userId : undefined;
   const isAway = (userId: string | undefined) => present !== null && userId !== undefined && userId !== myUserId && !present.has(userId);
+  /** Online players show their own picture; in an AI game the one human is whoever is logged in on this phone. */
+  const photoIdFor = (seat: LudoPlayer | undefined) => {
+    if (!seat || seat.kind === 'bot') return undefined;
+    if (seat.userId) return seat.userId;
+    return myColor !== undefined && isMine(game, seat.color, myColor) ? getCachedUser()?.id : undefined;
+  };
+  /** Profile Pawns: each player's medallion shows their own picture, when they have one. */
+  const pawnPhotos: Partial<Record<PlayerColor, string>> = {};
+  for (const seat of game.players) {
+    const photoId = photoIdFor(seat);
+    if (photoId) pawnPhotos[seat.color] = photoId;
+  }
   const moment = momentFor(game, myColor);
   /** How long the token from the latest move is still walking. */
   const walkMs = stepsJustWalked(game) * duration.tokenStep;
@@ -889,6 +908,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   const badge = (color: PlayerColor) => (
     <PlayerBadge
       player={byColor(color)}
+      photoId={photoIdFor(byColor(color))}
       active={game.phase !== 'finished' && (player.color === color || (sharesTurns(game) && sameSide(player, byColor(color) ?? player)))}
       isYou={isMine(game, color, myColor)}
       away={isAway(byColor(color)?.userId)}
@@ -933,7 +953,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
                   size={boardSize}
                   movableTokens={movable}
                   onMoveToken={controller.move}
-                  skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors }}
+                  skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors, photos: pawnPhotos }}
                 />
                 {moment && <MomentBurst key={game.actionCount} moment={moment} delayMs={walkMs} size={boardSize} />}
                 {Object.values(reactions.shown).map((reaction) => reaction && <ReactionBubble key={reaction.id} reaction={reaction} boardSize={boardSize} />)}
@@ -953,8 +973,9 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
           )}
           style={{ height: TURN_BANNER_HEIGHT }}>
           <Laurel />
-          <View className={cn('h-11 w-11 items-center justify-center rounded-full border-2 border-gold-light', PLAYER_FILL[player.color])}>
+          <View className={cn('h-11 w-11 items-center justify-center overflow-hidden rounded-full border-2 border-gold-light', PLAYER_FILL[player.color])}>
             {player.kind === 'bot' ? <Bot size={20} color={gold} /> : <AppText variant="title">{player.name.trim().charAt(0).toUpperCase() || '?'}</AppText>}
+            <AvatarPhoto userId={photoIdFor(player)} />
           </View>
           <Animated.View key={`${game.turn}-${game.actionCount}`} entering={enter.fade()} className="flex-1">
             <AppText variant="fancySmall" tone="heading" numberOfLines={1}>

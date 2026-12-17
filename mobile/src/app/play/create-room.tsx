@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Home, Pencil, PlusCircle, Users } from 'lucide-react-native';
+import { Crown, Home, Pencil, PlusCircle, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,10 +13,12 @@ import {
   StageSetupLayout,
 } from '@/components/play/play-setup-ui';
 import { ColorPicker, HeaderBadge, togglePick } from '@/components/play/room-ui';
+import { PlayerAvatar } from '@/components/player/player-ui';
+import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { FormMessage } from '@/components/ui/form-message';
 import { TextField } from '@/components/ui/text-field';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
 import { getCachedUser } from '@/services/auth-service';
 import { createRoom, MULTI_ROOM_SIZE, type RoomSetup } from '@/services/room-service';
 import type { PlayerColor } from '@/types/game';
@@ -25,6 +27,32 @@ const PLAYER_COUNTS = [2, 3, 4] as const;
 const MAX_ROOM_NAME_LENGTH = 30;
 
 type PlayerCount = (typeof PLAYER_COUNTS)[number];
+
+/** The player creating the room: their picture with a crown, since they will host it. */
+function HostCard({ userId, name }: { userId: string; name: string }) {
+  const [gold, soft] = useThemeColors(['--color-gold-light', '--color-text-soft']);
+  return (
+    <View className="flex-row items-center gap-3 rounded-input border border-gold-line bg-gradient-glass px-3 py-2">
+      <View>
+        <PlayerAvatar id={userId} name={name} size={48} />
+        <View pointerEvents="none" className="absolute -top-2.5 -right-1.5 rotate-12">
+          <Crown size={18} color={gold} fill={gold} />
+        </View>
+      </View>
+      <View className="min-w-0 flex-1">
+        <AppText variant="micro" tone="gold">
+          ROOM HOST
+        </AppText>
+        <AppText variant="title" tone="heading" numberOfLines={1}>
+          {name}
+        </AppText>
+      </View>
+      <AppText variant="caption" style={{ color: soft }}>
+        You
+      </AppText>
+    </View>
+  );
+}
 
 function GateWithDice() {
   return (
@@ -47,7 +75,8 @@ export default function CreateRoomScreen() {
   const multi = useLocalSearchParams<{ mode?: string }>().mode === 'multi';
   const colorCount = multi ? 2 : 1;
   const ink = useThemeColor('--color-text-on-gold');
-  const firstName = getCachedUser()?.name.split(' ')[0];
+  const user = getCachedUser();
+  const firstName = user?.name.split(' ')[0];
   const [name, setName] = useState(firstName ? `${firstName}'s Room` : '');
   const [maxPlayers, setMaxPlayers] = useState<PlayerCount>(4);
   const [colors, setColors] = useState<PlayerColor[]>([]);
@@ -94,6 +123,7 @@ export default function CreateRoomScreen() {
         />
       }>
       <StagePanel index={1}>
+        {user && <HostCard userId={user.id} name={user.name} />}
         <View className="gap-2">
           <FieldLabel icon={Pencil} label="Room Name" />
           <TextField

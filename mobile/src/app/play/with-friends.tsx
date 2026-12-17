@@ -39,6 +39,7 @@ import {
   ModePill,
 } from "@/components/play/play-setup-ui";
 import { RoomDialog } from "@/components/play/room-ui";
+import { HostAvatar } from "@/components/player/host-avatar";
 import { BackButton } from "@/components/player/player-ui";
 import { AppText } from "@/components/ui/app-text";
 import { BouncyPressable } from "@/components/ui/bouncy-pressable";
@@ -110,15 +111,18 @@ function MyRoomRow({
     >
       {/* Who and what: the room's icon, its full name and mode, and (host) the close button. */}
       <View className="flex-row items-center gap-2.5">
-        <View className="h-10 w-10 rounded-full bg-gradient-gold-rim p-0.5">
-          <View className="flex-1 items-center justify-center rounded-full bg-night-deep">
-            {isHost ? (
+        <HostAvatar
+          userId={room.hostId}
+          size={40}
+          crown
+          fallback={
+            isHost ? (
               <Crown size={18} color={gold} fill={gold} />
             ) : (
               <Users size={18} color={gold} strokeWidth={2.4} />
-            )}
-          </View>
-        </View>
+            )
+          }
+        />
         <View className="min-w-0 flex-1">
           <AppText
             variant="bodyLarge"

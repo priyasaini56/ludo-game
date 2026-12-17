@@ -71,8 +71,7 @@ function EditButton() {
 
 /** The avatar in a glowing, crowned gold ring on a gold pedestal, over a board with the four pawns and two dice. */
 function ProfileHero({ id, name, width }: { id: string; name: string; width: number }) {
-  const [onGold, pale, light, gold, dark, deep] = useThemeColors([
-    '--color-text-on-gold',
+  const [pale, light, gold, dark, deep] = useThemeColors([
     '--color-gold-pale',
     '--color-gold-light',
     '--color-gold',
@@ -122,13 +121,6 @@ function ProfileHero({ id, name, width }: { id: string; name: string; width: num
         <View pointerEvents="none" className="absolute -top-8 self-center">
           <Crown size={40} color={light} fill={gold} strokeWidth={1.6} />
         </View>
-        <BouncyPressable
-          onPress={() => router.push('/settings')}
-          accessibilityRole="button"
-          accessibilityLabel="Edit account"
-          className="absolute right-0 bottom-2 h-9 w-9 items-center justify-center rounded-full border-2 border-night-deep bg-gradient-gold-rim">
-          <Pencil size={15} color={onGold} strokeWidth={2.6} />
-        </BouncyPressable>
       </View>
     </Animated.View>
   );

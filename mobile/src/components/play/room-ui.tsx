@@ -9,6 +9,7 @@ import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { GlossyPawn } from '@/components/game/board-stage';
 import { Dice } from '@/components/game/dice';
 import { PawnPair } from '@/components/play/play-setup-ui';
+import { AvatarPhoto } from '@/components/player/avatar-photo';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
@@ -1086,8 +1087,9 @@ export function TeamPill({ team, onPress, dim = false }: { team: Team; onPress?:
   );
 }
 
-/** A seated player: initial in a gold ring, name, Host and Away badges, and (Team Up) their team. */
-export function RoomPlayerRow({ name, isYou, isHost, away, trailing, inlineTags = false, goldHostTag = false }: {
+/** A seated player: profile picture (or initial) in a gold ring, name, Host and Away badges, and (Team Up) their team. */
+export function RoomPlayerRow({ userId, name, isYou, isHost, away, trailing, inlineTags = false, goldHostTag = false }: {
+  userId: string;
   name: string;
   isYou: boolean;
   isHost: boolean;
@@ -1128,10 +1130,11 @@ export function RoomPlayerRow({ name, isYou, isHost, away, trailing, inlineTags 
   return (
     <View className={cn('min-h-12 flex-row items-center gap-2 rounded-input border border-gold-line bg-gradient-glass px-2 py-1.5', away && 'opacity-60')}>
       <View className="h-9 w-9 rounded-full bg-gradient-gold-rim p-0.5">
-        <View className="flex-1 items-center justify-center rounded-full border border-gold-deep bg-navy">
+        <View className="flex-1 items-center justify-center overflow-hidden rounded-full border border-gold-deep bg-navy">
           <AppText variant="title" tone="heading">
             {name.trim().charAt(0).toUpperCase() || '?'}
           </AppText>
+          <AvatarPhoto userId={userId} />
         </View>
         {isHost && (!inlineTags || goldHostTag) && (
           <View className={goldHostTag ? 'absolute -top-2 -right-1.5 rotate-12' : 'absolute -top-2 self-center'}>

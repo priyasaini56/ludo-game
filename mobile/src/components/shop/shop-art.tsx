@@ -1,8 +1,10 @@
 import { memo, useId, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Image as SvgImage, Line, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
+import { getCachedUser } from '@/services/auth-service';
+import { useAvatarUrl } from '@/services/avatar-service';
 import { BoardArt } from '@/components/shop/shop-board-art';
 import { isStarter, type AvatarItem, type PawnStyle, type ShopItem, type ThemeItem } from '@/services/shop-service';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
@@ -60,7 +62,11 @@ const PAWN_BASE = 'M6.5 49 Q6.5 43.5 20 43.5 Q33.5 43.5 33.5 49 Q33.5 54 20 54 Q
 const PAWN_BODY = 'M11.5 46 C12.5 36 15.5 30 16.8 25 L23.2 25 C24.5 30 27.5 36 28.5 46 Z';
 
 /** One glossy pawn in a player colour, dressed in the set's style. */
-export function PawnArt({ color, style, width }: { color: PlayerColor; style: PawnStyle; width: number }) {
+/** The Profile Pawns medallion's picture window, in pawn units. */
+const PORTRAIT = { cx: 20, cy: 14.5, r: 8.2 } as const;
+
+/** `photo`: a profile picture URL for the Profile Pawns medallion; the drawn portrait shows without one. */
+export function PawnArt({ color, style, width, photo }: { color: PlayerColor; style: PawnStyle; width: number; photo?: string | null }) {
   const id = useSvgId('pawn');
   const [light, base, dark] = usePlayerShades()[color];
   const gold = useThemeColors(GOLD_TOKENS);
@@ -124,6 +130,20 @@ export function PawnArt({ color, style, width }: { color: PlayerColor; style: Pa
             <Path d="M16.3 12.6 C16.3 8.4 23.7 8.4 23.7 12.6 C22.4 11 17.6 11 16.3 12.6 Z" fill={night} />
             <Circle cx={18.7} cy={13.6} r={0.45} fill={night} />
             <Circle cx={21.3} cy={13.6} r={0.45} fill={night} />
+            {photo && (
+              <G>
+                <SvgImage
+                  href={{ uri: photo }}
+                  x={PORTRAIT.cx - PORTRAIT.r}
+                  y={PORTRAIT.cy - PORTRAIT.r}
+                  width={PORTRAIT.r * 2}
+                  height={PORTRAIT.r * 2}
+                  preserveAspectRatio="xMidYMid slice"
+                  clipPath={`url(#${id}-portrait)`}
+                />
+                <Circle cx={PORTRAIT.cx} cy={PORTRAIT.cy} r={9} fill="none" stroke={base} strokeWidth={1.8} />
+              </G>
+            )}
           </G>
         ) : (
           <Circle cx={20} cy={15} r={9.5} fill={neon ? bodyFill : head} {...outline} />
@@ -179,6 +199,9 @@ export function PawnArt({ color, style, width }: { color: PlayerColor; style: Pa
           <Stop offset="1" stopColor={dark} />
         </RadialGradient>
         <GoldGradient id={`${id}-gold`} colors={gold} />
+        <ClipPath id={`${id}-portrait`}>
+          <Circle cx={PORTRAIT.cx} cy={PORTRAIT.cy} r={PORTRAIT.r} />
+        </ClipPath>
       </Defs>
       <Ellipse cx={20} cy={55} rx={15} ry={2.4} fill={shadow} />
       {figure}
@@ -190,13 +213,13 @@ export function PawnArt({ color, style, width }: { color: PlayerColor; style: Pa
 const SET_ORDER: readonly PlayerColor[] = ['red', 'blue', 'yellow', 'green'];
 
 /** Four pawns side by side, one per player colour. */
-export function PawnSetArt({ style, width }: { style: PawnStyle; width: number }) {
+export function PawnSetArt({ style, width, photo }: { style: PawnStyle; width: number; photo?: string | null }) {
   const pawnWidth = width / 3.7;
   return (
     <View className="flex-row justify-center" style={{ width }}>
       {SET_ORDER.map((color, i) => (
         <View key={color} style={{ marginLeft: i === 0 ? 0 : -pawnWidth * 0.1 }}>
-          <PawnArt color={color} style={style} width={pawnWidth} />
+          <PawnArt color={color} style={style} width={pawnWidth} photo={photo} />
         </View>
       ))}
     </View>
@@ -293,13 +316,19 @@ export function AvatarFrameArt({ item, size }: { item: AvatarItem; size: number 
   );
 }
 
+/** The Profile Pawns set wearing this player's own picture, so the shop shows what they'll get. */
+function ProfilePawnSet({ width }: { width: number }) {
+  const photo = useAvatarUrl(getCachedUser()?.id);
+  return <PawnSetArt style="profile" width={width} photo={photo} />;
+}
+
 /** Any shop item's artwork, fitted to a box `size` wide. Memoised: the SVGs are heavy and only change with the item. */
 export const ShopItemArt = memo(function ShopItemArt({ item, size }: { item: ShopItem; size: number }) {
   switch (item.category) {
     case 'board':
       return <BoardArt item={item} width={size * 1.2} />;
     case 'pawn':
-      return <PawnSetArt style={item.style} width={size * 1.3} />;
+      return item.style === 'profile' ? <ProfilePawnSet width={size * 1.3} /> : <PawnSetArt style={item.style} width={size * 1.3} />;
     case 'theme':
       return <ThemeArt item={item} width={size * 1.05} height={size * 0.8} />;
     case 'avatar':

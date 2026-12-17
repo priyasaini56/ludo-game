@@ -281,6 +281,7 @@ export default function WaitingRoomScreen() {
               {players.map((player) => (
                 <RoomPlayerRow
                   key={player.userId}
+                  userId={player.userId}
                   name={player.name}
                   isYou={player.userId === myId}
                   isHost={player.userId === room.hostId}
@@ -392,6 +393,7 @@ export default function WaitingRoomScreen() {
                 return (
                   <RoomPlayerRow
                     key={player.userId}
+                    userId={player.userId}
                     name={player.name}
                     isYou={player.userId === myId}
                     isHost={player.userId === room.hostId}

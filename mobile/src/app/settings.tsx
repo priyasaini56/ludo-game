@@ -1,14 +1,15 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Info, LogOut, Mail, User, Vibrate, Volume2 } from 'lucide-react-native';
+import { Camera, Info, LogOut, Mail, User, Vibrate, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { MenuRow, Panel, PlayerPage, ToggleRow } from '@/components/player/player-ui';
+import { MenuRow, Panel, PlayerAvatar, PlayerPage, ToggleRow } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
-import { useThemeColor } from '@/hooks/use-theme-color';
+import { useAvatarEditor } from '@/hooks/use-avatar-editor';
+import { useThemeColor, useThemeColors } from '@/hooks/use-theme-color';
 import { getCachedUser, logOut } from '@/services/auth-service';
 import { setSoundMuted, useSoundMuted } from '@/services/game-sounds';
 import { goOffline } from '@/services/player-service';
@@ -16,6 +17,40 @@ import { duration, enter, pressScale } from '@/theme/motion';
 import { setVibrationEnabled, useVibrationEnabled } from '@/utils/vibration-feedback';
 
 const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
+
+/** The player's picture with a camera badge; tapping it adds, changes or removes the photo. */
+function ProfilePhotoRow({ userId, name }: { userId: string; name: string }) {
+  const photo = useAvatarEditor(userId);
+  const [gold, onGold] = useThemeColors(['--color-gold-light', '--color-text-on-gold']);
+  return (
+    <BouncyPressable
+      onPress={photo.open}
+      disabled={photo.busy}
+      scaleTo={pressScale.subtle}
+      accessibilityRole="button"
+      accessibilityLabel={photo.hasPhoto ? 'Change or remove your profile photo' : 'Add a profile photo'}
+      accessibilityState={{ busy: photo.busy }}
+      className="flex-row items-center gap-3 border-b border-gold-faint px-3.5 py-3">
+      <View>
+        <PlayerAvatar id={userId} name={name} size={56} />
+        {photo.busy && (
+          <View className="absolute inset-0 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}>
+            <ActivityIndicator color={gold} />
+          </View>
+        )}
+        <View className="absolute -right-1 -bottom-1 h-6 w-6 items-center justify-center rounded-full border-2 border-night-deep bg-gradient-gold-rim">
+          <Camera size={12} color={onGold} strokeWidth={2.6} />
+        </View>
+      </View>
+      <View className="flex-1 gap-0.5">
+        <AppText variant="title">Profile Photo</AppText>
+        <AppText variant="caption" tone="soft">
+          {photo.busy ? 'Saving your photo…' : photo.hasPhoto ? 'Tap to change or remove' : 'Tap to add a photo'}
+        </AppText>
+      </View>
+    </BouncyPressable>
+  );
+}
 
 export default function SettingsScreen() {
   const user = getCachedUser();
@@ -40,6 +75,7 @@ export default function SettingsScreen() {
         <MenuRow icon={User} label="Account" onPress={() => setAccountOpen((open) => !open)} expanded={accountOpen} last={!accountOpen} />
         {accountOpen && (
           <Animated.View entering={FadeIn.duration(duration.fast)}>
+            {user && <ProfilePhotoRow userId={user.id} name={user.name} />}
             <MenuRow icon={User} label="Name" value={user?.name ?? '-'} />
             <MenuRow icon={Mail} label="Email" value={user?.email ?? '-'} last />
           </Animated.View>

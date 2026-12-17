@@ -8,6 +8,7 @@ import Svg, { Defs, G, LinearGradient as SvgLinearGradient, Path, Stop } from 'r
 import { BottomNav, goToTab, type NavTab } from '@/components/common/bottom-nav';
 import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { RewardArt } from '@/components/game/ludo-victory-screen';
+import { AvatarPhoto } from '@/components/player/avatar-photo';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
 import { Button } from '@/components/ui/button';
@@ -255,10 +256,11 @@ export function PlayerAvatar({ id, name, size = 48, status }: { id: string; name
   const dotSize = Math.max(10, Math.round(size * 0.26));
   return (
     <View className="rounded-full bg-gradient-gold-rim p-0.5" style={{ width: size, height: size }}>
-      <View className={cn('flex-1 items-center justify-center rounded-full border border-gold-deep', AVATAR_FACE[colorFor(id)])}>
+      <View className={cn('flex-1 items-center justify-center overflow-hidden rounded-full border border-gold-deep', AVATAR_FACE[colorFor(id)])}>
         <AppText variant={size >= 72 ? 'display' : size >= 48 ? 'h3' : 'label'} tone="heading">
           {initialsOf(name)}
         </AppText>
+        <AvatarPhoto userId={id} />
       </View>
       {status && (
         <View
