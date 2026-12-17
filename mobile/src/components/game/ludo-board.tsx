@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, {
   Easing,
@@ -12,10 +12,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { PAWN_ASPECT, PawnArt } from '@/components/shop/shop-art';
+import { DesignFrame } from '@/components/game/board-frame-designs';
+import { ROYAL_BOARD_VIEW, RoyalBoardDefs, RoyalBoardFace, useRoyalPalette } from '@/components/game/royal-board';
 import { GRID_SIZE, HOME_COLUMNS, TRACK, YARD_ORIGINS, startCell, tokenCenter } from '@/game/ludo-board-geometry';
 import { isSafeCell, stepsJustWalked, YARD, type LudoGame, type TokenRef } from '@/game/ludo-rules';
 import { useThemeColors } from '@/hooks/use-theme-color';
 import { playSound, SOUND_LEAD_MS } from '@/services/game-sounds';
+import { isStarter, type BoardItem, type PawnItem, type PawnStyle } from '@/services/shop-service';
 import { duration, easing } from '@/theme/motion';
 import { PLAYER_COLORS, type PlayerColor } from '@/types/game';
 import { tapFeedback } from '@/utils/vibration-feedback';
@@ -140,8 +144,20 @@ export function PawnIcon({ color, shades, width }: { color: PlayerColor; shades:
   );
 }
 
+/** How a token is drawn: its height and art width as multiples of its width, and where its base sits (share of height). */
+interface TokenShape {
+  height: number;
+  artWidth: number;
+  anchor: number;
+}
+
+const CLASSIC_TOKEN: TokenShape = { height: 1.3, artWidth: 1, anchor: 0.78 };
+const SKIN_TOKEN: TokenShape = { height: 1.55, artWidth: 1.55 / PAWN_ASPECT, anchor: 0.86 };
+
 interface TokenProps {
   color: PlayerColor;
+  /** The equipped pawn set, or null for the classic pawn. */
+  pawnStyle: PawnStyle | null;
   tokenIndex: number;
   /** Position along the token's route (see ludo-rules); walking forward animates cell by cell. */
   position: number;
@@ -163,11 +179,13 @@ function inOrder<T extends AnimatableValue>(steps: AnimationObject<T>[] | T[]): 
   return withSequence(...(steps as T[]));
 }
 
-function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+function BoardToken({ color, pawnStyle, tokenIndex, position, captureDelayMs, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+  const shape = pawnStyle ? SKIN_TOKEN : CLASSIC_TOKEN;
+  const anchor = shape.anchor;
   const width = cellSize * 0.95 * scale;
-  const height = width * 1.3;
+  const height = width * shape.height;
   const left = useSharedValue(x - width / 2);
-  const top = useSharedValue(y - height * 0.78);
+  const top = useSharedValue(y - height * anchor);
   const hop = useSharedValue(0);
   const previous = useRef(position);
 
@@ -175,7 +193,7 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
     const from = previous.current;
     previous.current = position;
     const targetLeft = x - width / 2;
-    const targetTop = y - height * 0.78;
+    const targetTop = y - height * anchor;
     const walked = from === YARD ? 0 : position - from;
 
     if (from === YARD && position !== YARD) {
@@ -208,7 +226,7 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
     const stops = Array.from({ length: walked }, (_, step) => {
       if (step === walked - 1) return { left: targetLeft, top: targetTop };
       const [row, col] = tokenCenter(color, from + step + 1, tokenIndex);
-      return { left: col * cellSize - width / 2, top: row * cellSize - height * 0.78 };
+      return { left: col * cellSize - width / 2, top: row * cellSize - height * anchor };
     });
     const glide = { duration: duration.tokenStep, easing: Easing.inOut(Easing.quad) };
     const half = { duration: duration.tokenStep / 2 };
@@ -228,7 +246,7 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
       return [setTimeout(() => playSound('move'), Math.max(0, landing - SOUND_LEAD_MS)), setTimeout(tapFeedback, landing)];
     });
     return () => timers.forEach(clearTimeout);
-  }, [position, x, y, width, height, cellSize, color, tokenIndex, captureDelayMs, left, top, hop]);
+  }, [position, x, y, width, height, anchor, cellSize, color, tokenIndex, captureDelayMs, left, top, hop]);
 
   const style = useAnimatedStyle(() => ({ left: left.get(), top: top.get(), transform: [{ translateY: hop.get() }] }));
 
@@ -238,7 +256,7 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
         <View
           pointerEvents="none"
           className="absolute self-center rounded-full border-2 border-gold-light bg-gold-faint shadow-glow-gold"
-          style={{ width: cellSize * 0.95, height: cellSize * 0.95, top: height * 0.78 - cellSize * 0.47 }}
+          style={{ width: cellSize * 0.95, height: cellSize * 0.95, top: height * anchor - cellSize * 0.47 }}
         />
       )}
       <Pressable
@@ -248,7 +266,13 @@ function BoardToken({ color, tokenIndex, position, captureDelayMs, shades, x, y,
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ disabled: !movable }}>
-        <PawnIcon color={color} shades={shades} width={width} />
+        {pawnStyle ? (
+          <View className="items-center" style={{ width, height }}>
+            <PawnArt color={color} style={pawnStyle} width={width * shape.artWidth} />
+          </View>
+        ) : (
+          <PawnIcon color={color} shades={shades} width={width} />
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -260,11 +284,47 @@ export interface LudoBoardProps {
   /** Tokens that can move now (empty when it isn't this phone's move); in Multi-Color Mode, of either colour. */
   movableTokens: readonly TokenRef[];
   onMoveToken: (token: TokenRef) => void;
+  /** The player's equipped board and pawn set; pawns are dressed only for `pawnColors` (this phone's own colours). */
+  skin?: { board: BoardItem; pawn: PawnItem; pawnColors: readonly PlayerColor[] };
 }
 
-export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardProps) {
+/** How thick the skin's frame is, in pixels. */
+const FRAME = 9;
+
+/** The skin's frame, glowing in the skin's colour; the board face sits inside it. Memoised: it only changes with the skin or size, not every move. */
+const SkinFrame = memo(function SkinFrame({ board, size }: { board: BoardItem; size: number }) {
+  const pal = useRoyalPalette(board);
+  return (
+    <View pointerEvents="none" className="absolute inset-0 rounded-input" style={{ boxShadow: `0 0 20px ${pal.glow}` }}>
+      <Svg width={size} height={size}>
+        <Defs>
+          <RoyalBoardDefs pal={pal} />
+        </Defs>
+        <DesignFrame pal={pal} offset={0} size={size} width={FRAME} radius={12} />
+      </Svg>
+    </View>
+  );
+});
+
+/** The skin's board face, the same one the shop shows. */
+const SkinFace = memo(function SkinFace({ board }: { board: BoardItem }) {
+  const pal = useRoyalPalette(board);
+  return (
+    <Svg width="100%" height="100%" viewBox={`0 0 ${ROYAL_BOARD_VIEW} ${ROYAL_BOARD_VIEW}`}>
+      <Defs>
+        <RoyalBoardDefs pal={pal} />
+      </Defs>
+      <RoyalBoardFace pal={pal} />
+    </Svg>
+  );
+});
+
+export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: LudoBoardProps) {
   const shades = usePlayerShades();
-  const inner = size - 8;
+  // The free starter board keeps the original gold-rimmed look.
+  const board = skin && !isStarter(skin.board) ? skin.board : null;
+  const pawnStyle = skin && skin.pawn.style !== 'classic' ? skin.pawn.style : null;
+  const inner = size - (board ? FRAME * 2 : 8);
   const cellSize = inner / GRID_SIZE;
   const captureDelayMs = stepsJustWalked(game) * duration.tokenStep;
 
@@ -285,15 +345,19 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken }: LudoBoardP
   });
 
   return (
-    <View className="rounded-input bg-gradient-gold-rim p-1 shadow-glow-gold" style={{ width: size, height: size }}>
+    <View
+      className={board ? 'rounded-input' : 'rounded-input bg-gradient-gold-rim p-1 shadow-glow-gold'}
+      style={{ width: size, height: size, padding: board ? FRAME : undefined }}>
+      {board && <SkinFrame board={board} size={size} />}
       <View className="rounded-sm" style={{ width: inner, height: inner }}>
-        <BoardArt shades={shades} />
+        {board ? <SkinFace board={board} /> : <BoardArt shades={shades} />}
         {tokens.map(({ color, tokenIndex, position, x, y, scale }) => {
           const movable = movableTokens.some((token) => token.color === color && token.tokenIndex === tokenIndex);
           return (
             <BoardToken
               key={`${color}-${tokenIndex}`}
               color={color}
+              pawnStyle={pawnStyle && skin?.pawnColors.includes(color) ? pawnStyle : null}
               tokenIndex={tokenIndex}
               position={position}
               captureDelayMs={captureDelayMs}

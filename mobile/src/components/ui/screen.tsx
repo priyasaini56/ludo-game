@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import type { ReactNode, RefObject } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SceneBackground } from '@/components/scene/scene-background';
@@ -15,12 +15,14 @@ export interface ScreenProps {
   decor?: ReactNode;
   /** Scrollable content for forms and long pages; keyboard-aware either way. */
   scroll?: boolean;
+  /** With `scroll`, lets the screen scroll itself (e.g. to jump to a section). */
+  scrollRef?: RefObject<ScrollViewInstance | null>;
   contentClassName?: string;
   /** Pinned below the content; it must pad itself for the bottom safe area, which the content then skips. */
   footer?: ReactNode;
 }
 
-export function Screen({ children, bannerTop, plainBackdrop = false, decor, scroll = false, contentClassName, footer }: ScreenProps) {
+export function Screen({ children, bannerTop, plainBackdrop = false, decor, scroll = false, scrollRef, contentClassName, footer }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const safeAreaStyle = { paddingTop: insets.top, paddingBottom: footer ? 0 : insets.bottom };
   const contentClasses = cn('w-full max-w-md self-center px-5', contentClassName);
@@ -34,6 +36,7 @@ export function Screen({ children, bannerTop, plainBackdrop = false, decor, scro
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView
+            ref={scrollRef}
             className="flex-1"
             contentContainerClassName="flex-grow"
             contentContainerStyle={safeAreaStyle}

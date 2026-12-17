@@ -21,6 +21,9 @@ export type TextVariant =
   | 'pageTitle'
   | 'fancy'
   | 'fancySmall'
+  | 'cardTitle'
+  | 'serifTitle'
+  | 'badge'
   | 'tiny'
   | 'micro'
   | 'overline';
@@ -55,6 +58,9 @@ const VARIANT_CLASSES: Record<TextVariant, string> = {
   pageTitle: 'font-sans-extrabold text-h1',
   fancy: 'font-fancy text-h2',
   fancySmall: 'font-fancy text-title',
+  cardTitle: 'font-serif text-label',
+  serifTitle: 'font-serif text-h3',
+  badge: 'font-serif text-overline',
   tiny: 'font-sans-bold text-overline',
   micro: 'font-sans-bold text-micro',
   overline: 'font-sans-black text-overline uppercase tracking-wider',

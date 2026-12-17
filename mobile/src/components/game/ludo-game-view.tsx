@@ -17,6 +17,7 @@ import Svg, { Ellipse, Path } from 'react-native-svg';
 import { LudoQuestLogo } from '@/components/common/ludo-quest-logo';
 import { Dice } from '@/components/game/dice';
 import { LudoBoard } from '@/components/game/ludo-board';
+import { ThemeTint } from '@/components/shop/shop-art';
 import { LudoVictoryScreen } from '@/components/game/ludo-victory-screen';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -46,16 +47,17 @@ import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence, type ShownReactio
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
 import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
+import { useEquippedItems } from '@/services/shop-service';
 import { duration, easing, enter } from '@/theme/motion';
 import { REACTION_EMOJIS, type DiceValue, type PlayerColor, type ReactionEmoji } from '@/types/game';
 import { cn } from '@/utils/class-names';
 import { setVibrationEnabled, tapFeedback, useVibrationEnabled } from '@/utils/vibration-feedback';
 
 const DICE_BUTTON_SIZE = 104;
-const MAX_BOARD_SIZE = 520;
+const MAX_BOARD_SIZE = 560;
 /** Height of a row of player badges above or below the board, and the gap around it. */
-const BADGE_ROW_HEIGHT = 44;
-const BADGE_ROW_GAP = 8;
+const BADGE_ROW_HEIGHT = 40;
+const BADGE_ROW_GAP = 3;
 /** The turn banner keeps one height (two lines of hint), so the board above never shifts when the hint changes. */
 const TURN_BANNER_HEIGHT = 64;
 /** Reactions show over the middle of the sender's yard: 3 cells in from that corner of the 15-cell board. */
@@ -845,6 +847,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
   const muted = useSoundMuted();
   const vibration = useVibrationEnabled();
   const clock = useElapsed(game.startedAt, game.phase !== 'finished');
+  const equipped = useEquippedItems();
   useGameSounds(game, controller.rolling);
   // Leaving an AI game part-way counts as "left"; online players can rejoin, so leaving there isn't saved.
   useSaveMatchResult(game, myColor, match, match?.mode === 'with_ai');
@@ -863,6 +866,11 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
       ? player.kind === 'human'
       : me !== undefined && sameSide(player, me) && player.kind === me.kind && player.userId === me.userId;
   const movable = controller.canAct ? legalMoves(game) : [];
+  // This player's pawn set is worn by their own tokens and by the computer's; in Pass & Play everyone shares this phone,
+  // so every human wears it too. Other online players keep the classic pawns.
+  const pawnColors = game.players
+    .filter((seat) => seat.kind === 'bot' || (myColor === undefined ? seat.kind === 'human' : isMine(game, seat.color, myColor)))
+    .map((seat) => seat.color);
   // The board takes all the room left between the race panel and the bottom dock, minus a badge row above and below.
   const boardSize = Math.floor(Math.min(boardArea.width, boardArea.height - 2 * (BADGE_ROW_HEIGHT + BADGE_ROW_GAP), MAX_BOARD_SIZE));
   const byColor = (color: PlayerColor) => game.players.find((candidate) => candidate.color === color);
@@ -901,7 +909,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
 
   return (
     <View className="flex-1">
-      <Screen bannerTop={0.04} contentClassName="items-center gap-2.5 px-3 pt-1 pb-3">
+      <Screen bannerTop={0.04} decor={<ThemeTint item={equipped.theme} />} contentClassName="items-center gap-1.5 px-1.5 pt-1 pb-2">
         <View className="w-full flex-row items-center justify-between">
           <SquareIconButton icon={LogOut} label="Leave game" onPress={() => setPanel('leave')} />
           <LudoQuestLogo width={104} />
@@ -920,7 +928,13 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
                 {badge('green')}
               </View>
               <View style={{ width: boardSize, height: boardSize }}>
-                <LudoBoard game={game} size={boardSize} movableTokens={movable} onMoveToken={controller.move} />
+                <LudoBoard
+                  game={game}
+                  size={boardSize}
+                  movableTokens={movable}
+                  onMoveToken={controller.move}
+                  skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors }}
+                />
                 {moment && <MomentBurst key={game.actionCount} moment={moment} delayMs={walkMs} size={boardSize} />}
                 {Object.values(reactions.shown).map((reaction) => reaction && <ReactionBubble key={reaction.id} reaction={reaction} boardSize={boardSize} />)}
               </View>

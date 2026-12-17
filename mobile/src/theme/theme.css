@@ -91,6 +91,11 @@
   --color-player-blue: #1f5ee0;
   --color-player-blue-dark: #0b2878;
 
+  /* Shop decor: cherry blossom pink for the Zen Garden board. */
+  --color-blossom-light: #ffd6e6;
+  --color-blossom: #f48fb8;
+  --color-blossom-dark: #b84c7a;
+
   --color-board-path: #f6efdc;
   --color-board-line: #c7b085;
   --color-dice-face: #ffffff;
@@ -107,6 +112,7 @@
   --font-sans-bold: 'Poppins_600SemiBold';
   --font-sans-extrabold: 'Poppins_700Bold';
   --font-sans-black: 'Poppins_800ExtraBold';
+  --font-serif: 'PlayfairDisplay_800ExtraBold';
 
   --text-*: initial;
   --text-hero: 3rem;
@@ -280,4 +286,21 @@
 
 @utility bg-gradient-profile-blue {
   @apply bg-linear-to-br from-navy-light via-navy to-night-deep;
+}
+
+/* Shop: rarity badges (silver, blue, purple, gold) and the featured banner. */
+@utility bg-gradient-rarity-common {
+  @apply bg-linear-to-b from-silver to-silver-dark;
+}
+
+@utility bg-gradient-rarity-rare {
+  @apply bg-linear-to-b from-mode-blue to-player-blue-dark;
+}
+
+@utility bg-gradient-rarity-epic {
+  @apply bg-linear-to-b from-royal-light to-royal-dark;
+}
+
+@utility bg-gradient-shop-banner {
+  @apply bg-linear-to-r from-burgundy-dark via-night-mid to-burgundy;
 }

@@ -12,7 +12,6 @@ import {
   WelcomeKitModal,
   type GameMode,
   type PlayerStats,
-  type Reward,
   type TopBarAction,
 } from '@/components/home/home-sections';
 import { FormMessage } from '@/components/ui/form-message';
@@ -57,12 +56,11 @@ function rejoinRoom(room: Room) {
 }
 
 // Features that aren't built yet announce themselves instead of doing nothing.
-const COMING_SOON: Record<TopBarAction | Exclude<Reward, 'leaderboard' | 'daily' | 'achievements'>, string> = {
+const COMING_SOON: Record<TopBarAction, string> = {
   coins: 'The coin store',
   gems: 'The diamond store',
   gifts: 'Gifts',
   notifications: 'Notifications',
-  shop: 'The shop',
 };
 
 /** The arena's Play Online button starts a match against the AI. */
@@ -189,7 +187,7 @@ export default function HomeScreen() {
           if (reward === 'leaderboard') router.push('/leaderboard');
           else if (reward === 'daily') router.push('/rewards');
           else if (reward === 'achievements') router.push('/achievements');
-          else announceComingSoon(reward);
+          else router.push('/shop');
         }}
       />
       <WelcomeKitModal

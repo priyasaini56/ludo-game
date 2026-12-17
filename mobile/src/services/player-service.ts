@@ -61,7 +61,7 @@ const NETWORK_ERROR = "Can't reach the game server. Check your connection and tr
 const TABLE_MISSING_CODES = new Set(['PGRST205', '42P01']);
 const UNIQUE_VIOLATION = '23505';
 
-function failWith(error: PostgrestError): never {
+export function failWith(error: PostgrestError): never {
   if (__DEV__) console.warn('[player]', error.code, error.message, error.details, error.hint);
   if (TABLE_MISSING_CODES.has(error.code)) {
     throw new Error('Player stats are not set up yet. Run the player SQL migrations in Supabase.');
@@ -70,7 +70,7 @@ function failWith(error: PostgrestError): never {
   throw new Error(`Something went wrong on the server (code ${error.code}). Please try again.`);
 }
 
-async function requireUser(): Promise<User> {
+export async function requireUser(): Promise<User> {
   const user = await restoreSession();
   if (!user) throw new Error('Please log in again.');
   return user;
@@ -191,8 +191,8 @@ export async function markWelcomeKitSeen(): Promise<void> {
   if (user) await AsyncStorage.setItem(welcomeSeenKey(user.id), '1');
 }
 
-/** Adds coins and diamonds to the signed-in player's wallet. */
-async function creditWallet(coins: number, gems: number): Promise<void> {
+/** Adds coins and diamonds to the signed-in player's wallet; negative amounts spend them. */
+export async function creditWallet(coins: number, gems: number): Promise<void> {
   const before = await fetchMyRecord();
   const saved = await supabase.from('player_stats').upsert(toRecordRow({ ...before, coins: before.coins + coins, gems: before.gems + gems }));
   if (saved.error) failWith(saved.error);
