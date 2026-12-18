@@ -27,7 +27,7 @@ const MAX_LOGO_WIDTH = 260;
 const MAX_ARENA_WIDTH = 440;
 /** Gap above the logo as a share of screen height, keeping it inside the arch and clear of any camera cut-out. */
 const LOGO_TOP_SHARE = 0.05;
-const ARENA_HEIGHT_SHARE = 0.3;
+const ARENA_HEIGHT_SHARE = 0.32;
 const BANNER_TOP = 0.12;
 
 const FEATURES: readonly { icon: LucideIcon; label: string; tint: ColorToken; ring: string }[] = [
@@ -161,10 +161,8 @@ export default function SplashScreen() {
         ))}
       </View>
 
-      <View className="flex-1" />
-
-      {/* Room above the board for the die that falls in and floats over it. */}
-      <View className="-mx-6 items-center" style={{ paddingTop: arenaWidth * 0.14 }}>
+      {/* The board sits in the middle of the free space, with room above it for the dice thrown in. */}
+      <View className="-mx-6 flex-1 items-center justify-center" style={{ paddingTop: arenaWidth * 0.14 }}>
         <SplashArena width={arenaWidth} />
       </View>
 
