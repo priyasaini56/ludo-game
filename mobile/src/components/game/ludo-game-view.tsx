@@ -1,4 +1,4 @@
-import { Bot, Clock, Crown, House, Info, LogOut, Smile, Vibrate, VibrateOff, Volume2, VolumeX, Trophy, X, type LucideIcon } from 'lucide-react-native';
+import { Bot, Clock, Crown, House, Info, Lightbulb, LogOut, Smile, Vibrate, VibrateOff, Volume2, VolumeX, Trophy, X, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
@@ -21,7 +21,7 @@ import { Dice } from '@/components/game/dice';
 import { ReactionBubble, VibeStickers } from '@/components/game/board-fx';
 import { LudoBoard } from '@/components/game/ludo-board';
 import { ThemeTint } from '@/components/shop/shop-art';
-import { LudoVictoryScreen } from '@/components/game/ludo-victory-screen';
+import { LudoVictoryScreen, RewardArt } from '@/components/game/ludo-victory-screen';
 import { AvatarPhoto } from '@/components/player/avatar-photo';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -46,12 +46,14 @@ import {
   type LudoPlayer,
   type TokenRef,
 } from '@/game/ludo-rules';
+import { bestMove, type HintReason, type MoveHint } from '@/game/ludo-bot';
 import { ROLL_ANIMATION_MS, type LudoGameController } from '@/hooks/use-local-ludo-game';
 import { REACTION_SHOW_MS, useEmojiReactions, useRoomPresence } from '@/hooks/use-online-ludo-game';
 import { useThemeColor, useThemeColors, type ColorToken } from '@/hooks/use-theme-color';
 import { getCachedUser } from '@/services/auth-service';
 import { setSoundMuted, SOUND_LEAD_MS, useGameSounds, useSoundMuted } from '@/services/game-sounds';
-import { setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
+import { fetchCoinBalance, hintCost, payForHint, refundHint } from '@/services/hint-service';
+import { formatCount, setPresenceStatus, useSaveMatchResult, type MatchInfo } from '@/services/player-service';
 import { useEquippedItems } from '@/services/shop-service';
 import { duration, easing, enter } from '@/theme/motion';
 import { REACTION_EMOJIS, type DiceValue, type PlayerColor, type ReactionEmoji } from '@/types/game';
@@ -124,6 +126,29 @@ function SquareIconButton({ icon: Icon, label, onPress }: { icon: LucideIcon; la
       accessibilityLabel={label}
       className="h-11 w-11 items-center justify-center rounded-input border border-gold-line bg-glass shadow-glow-gold">
       <Icon size={20} color={gold} strokeWidth={2.2} />
+    </BouncyPressable>
+  );
+}
+
+/** Opens the paid hint; the chip shows what the next hint costs, and the bulb lights up while a hint is shown. */
+function HintButton({ cost, ready, active, onPress }: { cost: number; ready: boolean; active: boolean; onPress: () => void }) {
+  const [gold, green] = useThemeColors(['--color-gold-light', '--color-player-green-light']);
+  return (
+    <BouncyPressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={active ? 'Hint shown on the board' : `Get a hint for ${cost} coins`}
+      className={cn(
+        'h-11 w-11 items-center justify-center rounded-input border bg-glass',
+        active ? 'border-player-green-light' : ready ? 'border-gold-light shadow-glow-gold' : 'border-gold-line opacity-70',
+      )}>
+      <Lightbulb size={20} color={active ? green : gold} fill={active || ready ? (active ? green : gold) : 'none'} fillOpacity={0.35} strokeWidth={2.2} />
+      <View className="absolute -bottom-2 flex-row items-center gap-0.5 rounded-full border border-gold-line bg-night-deep pr-1.5 pl-0.5">
+        <RewardArt kind="coin" size={12} />
+        <AppText variant="micro" tone="gold">
+          {active ? 'On' : formatCount(cost)}
+        </AppText>
+      </View>
     </BouncyPressable>
   );
 }
@@ -688,8 +713,30 @@ function eventMessage(game: LudoGame, myColor: PlayerColor | undefined): string 
   }
 }
 
-function turnHint(game: LudoGame, controller: LudoGameController, isMyTurn: boolean, myColor: PlayerColor | undefined): string {
+function hintMessage(reason: HintReason, game: LudoGame, myColor: PlayerColor | undefined): string {
+  switch (reason.kind) {
+    case 'win':
+      return 'Best move: this one wins the game! 🏆';
+    case 'capture':
+      return `Best move: capture ${nameFor(game, reason.victim, myColor)}'s token! ⚔️`;
+    case 'home':
+      return 'Best move: bring this token home! 🏠';
+    case 'release':
+      return 'Best move: bring a new token out. 🚀';
+    case 'lane':
+      return 'Best move: slip into your home lane, safe from capture. 🏁';
+    case 'escape':
+      return 'Best move: run, this token is in danger! 🏃';
+    case 'safe':
+      return 'Best move: park on a safe cell. 🛡️';
+    case 'progress':
+      return 'Best move: most progress for the least risk. 🎯';
+  }
+}
+
+function turnHint(game: LudoGame, controller: LudoGameController, isMyTurn: boolean, myColor: PlayerColor | undefined, hint: MoveHint | null): string {
   const player = currentPlayer(game);
+  if (hint) return hintMessage(hint.reason, game, myColor);
   if (controller.rolling) return 'Rolling...';
   if (player.kind === 'bot') return 'Computer is thinking...';
   if (!isMyTurn) return `Waiting for ${player.name}...`;
@@ -833,7 +880,7 @@ export interface LudoGameViewProps {
 export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart, roomId, match, onCloseRoom }: LudoGameViewProps) {
   const { game } = controller;
   const [boardArea, setBoardArea] = useState({ width: 0, height: 0 });
-  const [panel, setPanel] = useState<'rules' | 'leave' | null>(null);
+  const [panel, setPanel] = useState<'rules' | 'leave' | 'hint' | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const reactions = useEmojiReactions(roomId);
   const present = useRoomPresence(roomId);
@@ -924,13 +971,57 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
     return () => clearTimeout(timer);
   }, [autoMove, game.actionCount, game.dice]);
 
+  // Paid hints: each one bought in this match costs more than the last; a new match (or restart) starts cheap again.
+  const [hintsBought, setHintsBought] = useState({ startedAt: game.startedAt, count: 0 });
+  const hintsThisMatch = hintsBought.startedAt === game.startedAt ? hintsBought.count : 0;
+  const nextHintCost = hintCost(hintsThisMatch);
+  /** The bought hint, kept only for the roll it was bought on. */
+  const [hint, setHint] = useState<{ action: number; hint: MoveHint } | null>(null);
+  const activeHint = hint !== null && hint.action === game.actionCount ? hint.hint : null;
+  const hintReady = isMyTurn && controller.canAct && game.phase === 'move' && autoMove === null && activeHint === null;
+  const [wallet, setWallet] = useState<{ balance: number | null; busy: boolean; error: string | null }>({ balance: null, busy: false, error: null });
+  const gameRef = useRef(game);
+  useEffect(() => {
+    gameRef.current = game;
+  });
+  const openHint = () => {
+    if (activeHint) return;
+    setPanel('hint');
+    setWallet({ balance: null, busy: false, error: null });
+    fetchCoinBalance().then(
+      (balance) => setWallet((now) => ({ ...now, balance })),
+      (error: unknown) => setWallet((now) => ({ ...now, error: error instanceof Error ? error.message : 'Could not load your coins.' })),
+    );
+  };
+  const buyHint = async () => {
+    const found = hintReady ? bestMove(game) : null;
+    if (!found) return;
+    const action = game.actionCount;
+    const cost = nextHintCost;
+    setWallet((now) => ({ ...now, busy: true, error: null }));
+    try {
+      await payForHint(cost);
+    } catch (error) {
+      setWallet((now) => ({ ...now, busy: false, error: error instanceof Error ? error.message : 'The hint could not be bought.' }));
+      return;
+    }
+    setPanel(null);
+    if (gameRef.current.actionCount !== action) {
+      // The turn moved on while paying (e.g. an online turn timed out): the hint is useless now, so give the coins back.
+      refundHint(cost).catch(() => undefined);
+      return;
+    }
+    setHintsBought({ startedAt: game.startedAt, count: hintsThisMatch + 1 });
+    setHint({ action, hint: found });
+  };
+
   return (
     <View className="flex-1">
       <Screen bannerTop={0.04} decor={<ThemeTint item={equipped.theme} />} contentClassName="items-center gap-1.5 px-1.5 pt-1 pb-2">
         <View className="w-full flex-row items-center justify-between">
           <SquareIconButton icon={LogOut} label="Leave game" onPress={() => setPanel('leave')} />
           <LudoQuestLogo width={104} />
-          <View className="h-11 w-11" />
+          <HintButton cost={nextHintCost} ready={hintReady} active={activeHint !== null} onPress={openHint} />
         </View>
 
         <VictoryRace game={game} myColor={myColor} modeLabel={modeLabel} clock={clock} />
@@ -950,6 +1041,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
                   size={boardSize}
                   movableTokens={movable}
                   onMoveToken={controller.move}
+                  hintToken={activeHint?.move}
                   skin={{ board: equipped.board, pawn: equipped.pawn, pawnColors, photos: pawnPhotos, bots: botColors }}
                 />
                 <VibeStickers game={game} boardSize={boardSize} delayMs={walkMs} />
@@ -980,7 +1072,7 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
               {isMyTurn && myColor !== undefined ? 'Your Turn' : `${player.name}'s Turn`}
             </AppText>
             <AppText variant="caption" tone="soft" numberOfLines={2}>
-              {turnHint(game, controller, isMyTurn, myColor)}
+              {turnHint(game, controller, isMyTurn, myColor, activeHint)}
             </AppText>
           </Animated.View>
           <View className="opacity-40">
@@ -1043,6 +1135,59 @@ export function LudoGameView({ controller, modeLabel, myColor, onExit, onRestart
           </Overlay>
         )}
   
+        {panel === 'hint' && (
+          <Overlay>
+            <Lightbulb size={36} color={gold} fill={gold} fillOpacity={0.35} strokeWidth={2} />
+            <AppText variant="h2" tone="heading" align="center">
+              Need a Hint?
+            </AppText>
+            {hintReady ? (
+              <>
+                <AppText variant="body" tone="soft" align="center">
+                  See the best move for your roll of {game.dice}.
+                </AppText>
+                <View className="flex-row items-center gap-1.5">
+                  <RewardArt kind="coin" size={26} />
+                  <AppText variant="h3" tone="gold">
+                    {formatCount(nextHintCost)} coins
+                  </AppText>
+                </View>
+                <AppText variant="caption" tone="muted" align="center">
+                  {hintsThisMatch === 0 ? 'Each hint in this match costs more than the one before.' : `Hint ${hintsThisMatch + 1} this match. The next one will cost ${formatCount(hintCost(hintsThisMatch + 1))}.`}
+                </AppText>
+                <AppText variant="caption" tone={wallet.balance !== null && wallet.balance < nextHintCost ? 'error' : 'soft'} align="center">
+                  {wallet.balance === null ? 'Checking your coins…' : `You have ${formatCount(wallet.balance)} coins.`}
+                </AppText>
+                {wallet.error && (
+                  <AppText variant="caption" tone="error" align="center">
+                    {wallet.error}
+                  </AppText>
+                )}
+                <Button
+                  label={`Show Best Move · ${formatCount(nextHintCost)}`}
+                  size="md"
+                  loading={wallet.busy}
+                  disabled={wallet.busy || wallet.balance === null || wallet.balance < nextHintCost}
+                  onPress={buyHint}
+                />
+                <Button label="Not Now" size="md" variant="outline" disabled={wallet.busy} onPress={() => setPanel(null)} />
+              </>
+            ) : (
+              <>
+                <AppText variant="body" tone="soft" align="center">
+                  {isMyTurn && game.phase === 'roll'
+                    ? 'Roll the dice first. A hint then shows the best move for your roll.'
+                    : 'Hints work on your turn, after you roll, when you have more than one move to pick from.'}
+                </AppText>
+                <AppText variant="caption" tone="muted" align="center">
+                  Next hint: {formatCount(nextHintCost)} coins. Each hint in a match costs more than the one before.
+                </AppText>
+                <Button label="Got It" size="md" onPress={() => setPanel(null)} />
+              </>
+            )}
+          </Overlay>
+        )}
+
         {panel === 'leave' && (
           <Overlay>
             <AppText variant="h2" tone="heading" align="center">

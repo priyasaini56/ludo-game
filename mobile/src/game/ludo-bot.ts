@@ -146,3 +146,64 @@ export function chooseBotMove(game: LudoGame, difficulty: BotDifficulty, random 
   }
   return moves[moves.length - 1];
 }
+
+/** Why the hinted move is the best one, so the hint can say it in words. */
+export type HintReason =
+  | { kind: 'win' }
+  | { kind: 'capture'; victim: TokenRef['color'] }
+  | { kind: 'home' }
+  | { kind: 'release' }
+  | { kind: 'lane' }
+  | { kind: 'escape' }
+  | { kind: 'safe' }
+  | { kind: 'progress' };
+
+export interface MoveHint {
+  move: TokenRef;
+  reason: HintReason;
+}
+
+/** The paid hint plays stronger than any computer: full caution, full aggression, a look at every reply, no randomness. */
+const EXPERT: Style = { temperature: 0, caution: 1.2, aggression: 1, lookahead: true };
+/** A token counts as "in danger" when an opponent is about this likely to land on it next turn. */
+const DANGER_CHANCE = 0.15;
+
+function dangerAt(game: LudoGame, color: TokenRef['color'], position: number): number {
+  if (position < 0 || position > LAST_TRACK_POSITION) return 0;
+  const cell = trackCell(color, position);
+  if (cell === null || isSafeCell(cell)) return 0;
+  const me = game.players.find((player) => player.color === color);
+  if (!me) return 0;
+  return hitChance(cell, game.players.filter((player) => !sameSide(player, me)));
+}
+
+function hintReason(game: LudoGame, move: TokenRef): HintReason {
+  const after = moveToken(game, move);
+  if (after.phase === 'finished') return { kind: 'win' };
+  if (after.event?.type === 'capture') return { kind: 'capture', victim: after.event.victim };
+  const from = game.players.find((player) => player.color === move.color)?.tokens[move.tokenIndex] ?? YARD;
+  const to = after.players.find((player) => player.color === move.color)?.tokens[move.tokenIndex] ?? from;
+  if (to === HOME) return { kind: 'home' };
+  if (from === YARD) return { kind: 'release' };
+  if (from <= LAST_TRACK_POSITION && to > LAST_TRACK_POSITION) return { kind: 'lane' };
+  if (dangerAt(game, move.color, from) >= DANGER_CHANCE && dangerAt(after, move.color, to) < DANGER_CHANCE) return { kind: 'escape' };
+  const cell = trackCell(move.color, to);
+  if (cell !== null && isSafeCell(cell)) return { kind: 'safe' };
+  return { kind: 'progress' };
+}
+
+/** The single best move for the player to move now (null when nothing can move), and why. */
+export function bestMove(game: LudoGame): MoveHint | null {
+  const moves = legalMoves(game);
+  if (moves.length === 0) return null;
+  let best = moves[0];
+  let bestScore = -Infinity;
+  for (const move of moves) {
+    const score = scoreMove(game, move, EXPERT);
+    if (score > bestScore) {
+      best = move;
+      bestScore = score;
+    }
+  }
+  return { move: best, reason: hintReason(game, best) };
+}

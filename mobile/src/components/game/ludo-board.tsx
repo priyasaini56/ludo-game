@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -199,8 +199,33 @@ interface TokenProps {
   cellSize: number;
   scale: number;
   movable: boolean;
+  /** The paid hint's best move: this token wears a pulsing ring and a bulb. */
+  hinted: boolean;
   onPress: () => void;
   label: string;
+}
+
+/** The ring and bulb marking the hinted token; pulses so it stands out from the other glowing tokens. */
+function HintMarker({ cellSize, top }: { cellSize: number; top: number }) {
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    pulse.set(withRepeat(withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) }), -1, true));
+  }, [pulse]);
+  const ringStyle = useAnimatedStyle(() => ({ opacity: 0.55 + pulse.get() * 0.45, transform: [{ scale: 1.05 + pulse.get() * 0.3 }] }));
+  const bulbStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -pulse.get() * cellSize * 0.12 }] }));
+  const ring = cellSize * 1.05;
+  return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        className="absolute self-center rounded-full border-[3px] border-player-green-light bg-gold-faint"
+        style={[{ width: ring, height: ring, top: top - ring / 2 }, ringStyle]}
+      />
+      <Animated.View pointerEvents="none" className="absolute self-center" style={[{ top: -cellSize * 0.62 }, bulbStyle]}>
+        <Text style={{ fontSize: cellSize * 0.5, lineHeight: cellSize * 0.62 }}>💡</Text>
+      </Animated.View>
+    </>
+  );
 }
 
 /** Runs animations one after another (withSequence needs at least one). */
@@ -208,7 +233,7 @@ function inOrder<T extends AnimatableValue>(steps: AnimationObject<T>[] | T[]): 
   return withSequence(...(steps as T[]));
 }
 
-function BoardToken({ color, pawnStyle, photoUserId, bot, tokenIndex, position, captureDelayMs, fx, fxKey, shades, x, y, cellSize, scale, movable, onPress, label }: TokenProps) {
+function BoardToken({ color, pawnStyle, photoUserId, bot, tokenIndex, position, captureDelayMs, fx, fxKey, shades, x, y, cellSize, scale, movable, hinted, onPress, label }: TokenProps) {
   const shape = pawnStyle ? SKIN_TOKEN : CLASSIC_TOKEN;
   const photo = useAvatarUrl(pawnStyle === 'profile' ? photoUserId : undefined);
   const anchor = shape.anchor;
@@ -383,7 +408,7 @@ function BoardToken({ color, pawnStyle, photoUserId, bot, tokenIndex, position, 
   }));
 
   return (
-    <Animated.View className="absolute" style={[{ width, height, zIndex: movable ? 3 : 2, transformOrigin: ['50%', `${anchor * 100}%`, 0] }, style]}>
+    <Animated.View className="absolute" style={[{ width, height, zIndex: hinted ? 4 : movable ? 3 : 2, transformOrigin: ['50%', `${anchor * 100}%`, 0] }, style]}>
       {movable && (
         <View
           pointerEvents="none"
@@ -391,6 +416,7 @@ function BoardToken({ color, pawnStyle, photoUserId, bot, tokenIndex, position, 
           style={{ width: cellSize * 0.95, height: cellSize * 0.95, top: height * anchor - cellSize * 0.47 }}
         />
       )}
+      {hinted && <HintMarker cellSize={cellSize} top={height * anchor} />}
       <Pressable
         onPress={onPress}
         disabled={!movable}
@@ -416,6 +442,8 @@ export interface LudoBoardProps {
   /** Tokens that can move now (empty when it isn't this phone's move); in Multi-Color Mode, of either colour. */
   movableTokens: readonly TokenRef[];
   onMoveToken: (token: TokenRef) => void;
+  /** The best move from a paid hint, marked on the board until it is played. */
+  hintToken?: TokenRef | null;
   /** The player's equipped board and pawn set; pawns are dressed only for `pawnColors`. */
   skin?: {
     board: BoardItem;
@@ -459,7 +487,7 @@ const SkinFace = memo(function SkinFace({ board }: { board: BoardItem }) {
   );
 });
 
-export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: LudoBoardProps) {
+export function LudoBoard({ game, size, movableTokens, onMoveToken, hintToken, skin }: LudoBoardProps) {
   const shades = usePlayerShades();
   // The free starter board keeps the original gold-rimmed look.
   const board = skin && !isStarter(skin.board) ? skin.board : null;
@@ -493,6 +521,7 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: Ludo
         {board ? <SkinFace board={board} /> : <BoardArt shades={shades} />}
         {tokens.map(({ color, tokenIndex, position, x, y, scale }) => {
           const movable = movableTokens.some((token) => token.color === color && token.tokenIndex === tokenIndex);
+          const hinted = movable && hintToken?.color === color && hintToken.tokenIndex === tokenIndex;
           return (
             <BoardToken
               key={`${color}-${tokenIndex}`}
@@ -511,8 +540,9 @@ export function LudoBoard({ game, size, movableTokens, onMoveToken, skin }: Ludo
               cellSize={cellSize}
               scale={scale}
               movable={movable}
+              hinted={hinted}
               onPress={() => onMoveToken({ color, tokenIndex })}
-              label={`${color} token ${tokenIndex + 1}${movable ? ', can move' : ''}`}
+              label={`${color} token ${tokenIndex + 1}${hinted ? ', best move' : movable ? ', can move' : ''}`}
             />
           );
         })}
