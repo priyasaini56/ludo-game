@@ -128,6 +128,13 @@ export function watchSession(onLost: () => void): () => void {
   };
 }
 
+/** After the account was deleted: forget the login on this phone only (the server no longer knows the user). */
+export async function endDeletedSession(): Promise<void> {
+  // Cleared first, so the sign-out event isn't treated as a lost session.
+  currentUser = null;
+  await supabase.auth.signOut({ scope: 'local' });
+}
+
 export async function logOut(): Promise<void> {
   // Cleared first, so the sign-out event isn't treated as a lost session.
   currentUser = null;

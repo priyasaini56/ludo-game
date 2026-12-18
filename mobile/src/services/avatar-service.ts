@@ -182,6 +182,12 @@ export async function uploadAvatar(photo: PickedPhoto): Promise<string> {
   return url;
 }
 
+/** Before an account is deleted: removes every picture file the player uploaded. Best effort, like the cleanup above. */
+export async function deleteAllAvatarFiles(userId: string): Promise<void> {
+  await removeOldFiles(userId);
+  setUrl(userId, null);
+}
+
 export async function removeAvatar(): Promise<void> {
   const user = await requireUser();
   await saveAvatarUrl(user.id, null);

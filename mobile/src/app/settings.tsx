@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Camera, Info, LogOut, Mail, User, Vibrate, Volume2 } from 'lucide-react-native';
+import { Camera, Info, LogOut, Mail, Trash2, User, Vibrate, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -77,7 +77,8 @@ export default function SettingsScreen() {
           <Animated.View entering={FadeIn.duration(duration.fast)}>
             {user && <ProfilePhotoRow userId={user.id} name={user.name} />}
             <MenuRow icon={User} label="Name" value={user?.name ?? '-'} />
-            <MenuRow icon={Mail} label="Email" value={user?.email ?? '-'} last />
+            <MenuRow icon={Mail} label="Email" value={user?.email ?? '-'} />
+            <MenuRow icon={Trash2} label="Delete Account" onPress={() => router.push('/account/delete')} last />
           </Animated.View>
         )}
       </Panel>
