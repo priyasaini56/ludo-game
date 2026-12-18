@@ -2,9 +2,9 @@ import { Check, Flame, Gift, Target, Trophy, type LucideIcon } from 'lucide-reac
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { RewardArt, Ribbon, Sparkles, type RewardArtKind } from '@/components/game/ludo-victory-screen';
+import { RewardArt, Ribbon, type RewardArtKind } from '@/components/game/ludo-victory-screen';
 import { LoadGate, Panel, RewardPopup, WalletHeader, type ClaimedReward } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
 import { BouncyPressable } from '@/components/ui/bouncy-pressable';
@@ -27,8 +27,6 @@ import {
 import { duration, enter } from '@/theme/motion';
 import { cn } from '@/utils/class-names';
 
-const GIFT_WIDTH = 172;
-const GIFT_HEIGHT = 146;
 const DAYS = LOGIN_REWARDS.length;
 const TILE_STAGGER_MS = 40;
 
@@ -42,130 +40,73 @@ const loadRewards = async (): Promise<RewardsData> => {
   return { overview, record };
 };
 
-/** A glossy red gift box with a shining gold ribbon and bow. */
-function GiftArt() {
-  const [red, darkRed, gold, pale, deepGold, white] = useThemeColors([
-    '--color-player-red',
-    '--color-burgundy-dark',
-    '--color-gold',
+const CREST_SIZE = 140;
+
+/** The rewards crest: a gold medallion holding a glossy red gift box with a gold ribbon and bow. */
+function RewardsCrest() {
+  const [pale, light, gold, dark, deep, night, red, redLight, redDark, white] = useThemeColors([
     '--color-gold-pale',
+    '--color-gold-light',
+    '--color-gold',
     '--color-gold-dark',
+    '--color-gold-deep',
+    '--color-navy-deep',
+    '--color-player-red',
+    '--color-player-red-light',
+    '--color-burgundy-dark',
     '--color-white',
   ]);
   return (
-    <Svg width={GIFT_WIDTH} height={GIFT_HEIGHT} viewBox="0 0 150 128">
+    <Svg width={CREST_SIZE} height={CREST_SIZE} viewBox="0 0 140 140">
       <Defs>
-        <LinearGradient id="gift-box" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={red} />
-          <Stop offset="1" stopColor={darkRed} />
+        <LinearGradient id="crest-gold" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={pale} />
+          <Stop offset="0.5" stopColor={light} />
+          <Stop offset="1" stopColor={dark} />
         </LinearGradient>
-        <LinearGradient id="gift-ribbon" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor={deepGold} />
+        <LinearGradient id="crest-box" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={redLight} />
+          <Stop offset="0.45" stopColor={red} />
+          <Stop offset="1" stopColor={redDark} />
+        </LinearGradient>
+        <LinearGradient id="crest-ribbon" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={dark} />
           <Stop offset="0.45" stopColor={pale} />
           <Stop offset="0.6" stopColor={white} />
-          <Stop offset="1" stopColor={deepGold} />
-        </LinearGradient>
-        <LinearGradient id="gift-bow" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={white} />
-          <Stop offset="0.35" stopColor={pale} />
-          <Stop offset="1" stopColor={gold} />
+          <Stop offset="1" stopColor={dark} />
         </LinearGradient>
       </Defs>
-      <Rect x={22} y={62} width={106} height={62} rx={6} fill="url(#gift-box)" stroke={gold} strokeWidth={1.5} />
-      <Rect x={14} y={46} width={122} height={22} rx={5} fill="url(#gift-box)" stroke={gold} strokeWidth={1.5} />
-      {/* Gloss on the lid and the box face. */}
-      <Rect x={18} y={48} width={50} height={6} rx={3} fill={white} opacity={0.35} />
-      <Rect x={26} y={66} width={8} height={52} rx={4} fill={white} opacity={0.16} />
-      <Rect x={66} y={46} width={18} height={78} fill="url(#gift-ribbon)" />
-      <Rect x={14} y={53} width={122} height={8} fill="url(#gift-ribbon)" />
-      <Path d="M75 46 C50 14 26 28 42 44 C51 51 66 49 75 46 Z" fill="url(#gift-bow)" stroke={deepGold} strokeWidth={1.2} />
-      <Path d="M75 46 C100 14 124 28 108 44 C99 51 84 49 75 46 Z" fill="url(#gift-bow)" stroke={deepGold} strokeWidth={1.2} />
-      <Path d="M70 50 L60 70 L66 68 L70 74 Z" fill="url(#gift-bow)" stroke={deepGold} strokeWidth={1} />
-      <Path d="M80 50 L90 70 L84 68 L80 74 Z" fill="url(#gift-bow)" stroke={deepGold} strokeWidth={1} />
-      <Ellipse cx={75} cy={45} rx={10} ry={8} fill="url(#gift-bow)" stroke={deepGold} strokeWidth={1.2} />
-      <Ellipse cx={72} cy={42} rx={4} ry={2.5} fill={white} opacity={0.7} />
-    </Svg>
-  );
-}
-
-const RAY_COUNT = 16;
-/** Twinkle stars around the gift: x and y as fractions of the stage, and the star's size. */
-const STARS: readonly [x: number, y: number, size: number][] = [
-  [0.18, 0.22, 9],
-  [0.82, 0.18, 11],
-  [0.28, 0.08, 5],
-  [0.7, 0.05, 6],
-  [0.12, 0.62, 6],
-  [0.9, 0.55, 7],
-  [0.62, 0.3, 4],
-  [0.36, 0.36, 4],
-];
-
-function starPath(x: number, y: number, size: number): string {
-  return `M${x} ${y - size} Q${x} ${y} ${x + size} ${y} Q${x} ${y} ${x} ${y + size} Q${x} ${y} ${x - size} ${y} Q${x} ${y} ${x} ${y - size} Z`;
-}
-
-/** The shine behind the gift: a warm glow, soft light rays and twinkling stars. */
-function HeroShine({ width, height }: { width: number; height: number }) {
-  const [gold, pale, white] = useThemeColors(['--color-gold-light', '--color-gold-pale', '--color-white']);
-  const cx = width / 2;
-  const cy = height * 0.55;
-  const reach = Math.max(width, height) * 0.62;
-  const rays = Array.from({ length: RAY_COUNT }, (_, i) => {
-    const angle = (i / RAY_COUNT) * Math.PI * 2;
-    const spread = i % 2 === 0 ? 0.07 : 0.04;
-    const point = (a: number) => `${cx + Math.cos(a) * reach} ${cy + Math.sin(a) * reach}`;
-    return `M${cx} ${cy} L${point(angle - spread)} L${point(angle + spread)} Z`;
-  });
-  return (
-    <Svg width={width} height={height}>
-      <Defs>
-        <RadialGradient id="shine-glow" cx={cx} cy={cy} r={reach * 0.7} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={white} stopOpacity={0.9} />
-          <Stop offset="0.18" stopColor={pale} stopOpacity={0.75} />
-          <Stop offset="0.5" stopColor={gold} stopOpacity={0.25} />
-          <Stop offset="1" stopColor={gold} stopOpacity={0} />
-        </RadialGradient>
-        <RadialGradient id="shine-rays" cx={cx} cy={cy} r={reach} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={pale} stopOpacity={0.55} />
-          <Stop offset="1" stopColor={gold} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      {rays.map((d, i) => (
-        <Path key={i} d={d} fill="url(#shine-rays)" />
-      ))}
-      <Circle cx={cx} cy={cy} r={reach * 0.7} fill="url(#shine-glow)" />
-      {STARS.map(([x, y, size], i) => (
-        <Path key={i} d={starPath(x * width, y * height, size)} fill={i % 3 === 0 ? white : pale} />
-      ))}
+      {/* Medallion: gold rim, dark face, fine inner ring, and a small gold diamond on top. */}
+      <Circle cx={70} cy={74} r={60} fill="url(#crest-gold)" stroke={deep} strokeWidth={1.5} />
+      <Circle cx={70} cy={74} r={52} fill={night} stroke={deep} strokeWidth={1} />
+      <Circle cx={70} cy={74} r={47} fill="none" stroke={gold} strokeWidth={0.8} opacity={0.6} />
+      <Path d="M70 4 L77 12 L70 20 L63 12 Z" fill="url(#crest-gold)" stroke={deep} strokeWidth={0.8} />
+      {/* Gift box: body and lid in glossy red, a gold ribbon each way, then the bow. */}
+      <Rect x={42} y={70} width={56} height={38} rx={4} fill="url(#crest-box)" stroke={gold} strokeWidth={1.2} />
+      <Rect x={37} y={59} width={66} height={14} rx={3.5} fill="url(#crest-box)" stroke={gold} strokeWidth={1.2} />
+      <Rect x={40} y={61} width={26} height={3.5} rx={1.75} fill={white} opacity={0.35} />
+      <Rect x={46} y={75} width={4} height={28} rx={2} fill={white} opacity={0.18} />
+      <Rect x={64} y={59} width={12} height={49} fill="url(#crest-ribbon)" />
+      <Rect x={37} y={63} width={66} height={5} fill="url(#crest-ribbon)" />
+      <Path d="M70 59 C56 40 40 46 48 56 C53 61 63 60 70 59 Z" fill="url(#crest-gold)" stroke={dark} strokeWidth={1} />
+      <Path d="M70 59 C84 40 100 46 92 56 C87 61 77 60 70 59 Z" fill="url(#crest-gold)" stroke={dark} strokeWidth={1} />
+      <Ellipse cx={70} cy={58} rx={6.5} ry={5} fill="url(#crest-gold)" stroke={dark} strokeWidth={1} />
+      <Ellipse cx={68} cy={56.5} rx={2.4} ry={1.4} fill={white} opacity={0.7} />
     </Svg>
   );
 }
 
 function Hero() {
   const { width } = useWindowDimensions();
-  const stageWidth = Math.min(width - 32, 400);
-  const stageHeight = GIFT_HEIGHT + 30;
   return (
-    <View className="items-center">
-      <View className="items-center justify-end" style={{ width: stageWidth, height: stageHeight }}>
-        <Animated.View entering={enter.fade()} pointerEvents="none" className="absolute inset-0">
-          <HeroShine width={stageWidth} height={stageHeight} />
-        </Animated.View>
-        <Sparkles width={stageWidth} height={stageHeight} />
-        <Animated.View entering={enter.fade()}>
-          <GiftArt />
-          <View className="absolute -left-7 bottom-3">
-            <RewardArt kind="coins" size={50} />
-          </View>
-          <View className="absolute -right-6 bottom-5">
-            <RewardArt kind="gems" size={42} />
-          </View>
-        </Animated.View>
-      </View>
-      <Ribbon title="Daily Rewards" width={Math.min(stageWidth - 8, 340)} variant="fancyTitle" delayMs={150} calm />
+    <View className="items-center pt-1">
+      <Animated.View entering={enter.fade()}>
+        <RewardsCrest />
+      </Animated.View>
+      {/* The red ribbon with the title, tucked over the bottom of the crest as on Achievements. */}
+      <Ribbon title="Daily Rewards" width={Math.min(width - 40, 340)} variant="fancyTitle" delayMs={150} calm />
       <AppText variant="body" tone="soft" align="center" className="-mt-3">
-        Login every day to earn exciting rewards!
+        Log in every day to collect your reward.
       </AppText>
     </View>
   );
@@ -468,7 +409,7 @@ function RewardsBody({ initial }: { initial: RewardsData }) {
 export default function RewardsScreen() {
   const state = useLoadable(loadRewards);
   return (
-    <Screen scroll contentClassName="gap-3 px-4 pt-2 pb-8">
+    <Screen bannerTop={0.08} scroll contentClassName="gap-3 px-4 pt-2 pb-8">
       {state.status !== 'ready' && <WalletHeader />}
       <LoadGate state={state}>{(data) => <RewardsBody initial={data} />}</LoadGate>
     </Screen>

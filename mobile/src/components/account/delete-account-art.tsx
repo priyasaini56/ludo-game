@@ -24,7 +24,7 @@ function useArtColors() {
 
 type Colors = ReturnType<typeof useArtColors>;
 
-/** Shared gradients: gold metal, a soft glow behind the art, and a red glow for the danger steps. */
+/** Shared gradients: gold metal, and a red glow for the danger steps. */
 function ArtDefs({ id, c }: { id: string; c: Colors }) {
   return (
     <Defs>
@@ -33,10 +33,6 @@ function ArtDefs({ id, c }: { id: string; c: Colors }) {
         <Stop offset="0.5" stopColor={c.light} />
         <Stop offset="1" stopColor={c.dark} />
       </LinearGradient>
-      <RadialGradient id={`${id}-glow`} cx="0.5" cy="0.55" r="0.5">
-        <Stop offset="0" stopColor={c.light} stopOpacity={0.45} />
-        <Stop offset="1" stopColor={c.light} stopOpacity={0} />
-      </RadialGradient>
       <RadialGradient id={`${id}-red-glow`} cx="0.5" cy="0.55" r="0.5">
         <Stop offset="0" stopColor={c.red} stopOpacity={0.55} />
         <Stop offset="1" stopColor={c.red} stopOpacity={0} />
@@ -75,7 +71,6 @@ export function ChestArt({ size = 120 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120">
       <ArtDefs id="chest" c={c} />
-      <Circle cx={60} cy={64} r={56} fill="url(#chest-glow)" />
       <Ellipse cx={58} cy={104} rx={44} ry={6} fill="#000" opacity={0.35} />
       {/* Open lid */}
       <Path d="M20 54 L28 24 Q30 18 38 18 H82 Q90 18 92 24 L100 54 Z" fill={c.wine} stroke="url(#chest-gold)" strokeWidth={2.5} strokeLinejoin="round" />
@@ -116,7 +111,6 @@ export function SignpostArt({ size = 120 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120">
       <ArtDefs id="sign" c={c} />
-      <Circle cx={60} cy={60} r={56} fill="url(#sign-glow)" />
       <Ellipse cx={60} cy={106} rx={34} ry={6} fill={c.deep} opacity={0.9} />
       <Rect x={55} y={14} width={10} height={92} rx={3} fill="url(#sign-gold)" stroke={c.deep} strokeWidth={1.5} />
       <Circle cx={60} cy={13} r={5} fill="url(#sign-gold)" stroke={c.deep} strokeWidth={1.2} />
@@ -136,7 +130,6 @@ export function ShieldKeyArt({ size = 120 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120">
       <ArtDefs id="shield" c={c} />
-      <Circle cx={60} cy={60} r={56} fill="url(#shield-glow)" />
       <Path d="M60 10 L98 24 V54 Q98 88 60 108 Q22 88 22 54 V24 Z" fill="url(#shield-gold)" stroke={c.deep} strokeWidth={2} strokeLinejoin="round" />
       <Path d="M60 20 L89 31 V55 Q89 81 60 97 Q31 81 31 55 V31 Z" fill={c.deep} stroke={c.dark} strokeWidth={1.5} strokeLinejoin="round" />
       {/* Key */}
@@ -162,7 +155,7 @@ const SCENE_PIECES = [
   { kind: 'pawn', color: 'red', x: 198, base: 100, w: 44 },
 ] as const;
 
-/** Step 1's footer: a round gold podium with a glow behind it, the die in the middle and a pawn of every colour. */
+/** Step 1's footer: a round gold podium, the die in the middle and a pawn of every colour. */
 export function PawnsAndDice({ width = 260 }: { width?: number }) {
   const shades = usePlayerShades();
   const c = useArtColors();
@@ -176,10 +169,6 @@ export function PawnsAndDice({ width = 260 }: { width?: number }) {
       style={{ width, height: SCENE_H * scale }}>
       <Svg width={width} height={SCENE_H * scale} viewBox={`0 0 ${SCENE_W} ${SCENE_H}`} style={{ position: 'absolute' }}>
         <Defs>
-          <RadialGradient id="podium-glow" cx="0.5" cy="0.6" r="0.5">
-            <Stop offset="0" stopColor={c.light} stopOpacity={0.4} />
-            <Stop offset="1" stopColor={c.light} stopOpacity={0} />
-          </RadialGradient>
           <LinearGradient id="podium-rim" x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor={c.deep} />
             <Stop offset="0.5" stopColor={c.pale} />
@@ -195,8 +184,7 @@ export function PawnsAndDice({ width = 260 }: { width?: number }) {
             <Stop offset="1" stopColor={surface} stopOpacity={1} />
           </RadialGradient>
         </Defs>
-        {/* Glow behind the pieces, and the podium's shadow on the ground. */}
-        <Ellipse cx={130} cy={70} rx={130} ry={58} fill="url(#podium-glow)" />
+        {/* The podium's shadow on the ground. */}
         <Ellipse cx={130} cy={112} rx={124} ry={10} fill="#000" opacity={0.4} />
         {/* Podium: gold side band, then the dark top with a gold rim. */}
         <Path d="M18 92 V102 A112 16 0 0 0 242 102 V92 Z" fill="url(#podium-side)" />

@@ -59,9 +59,6 @@ function Hero() {
   return (
     <View className="-mt-4 items-center">
       <View className="items-center justify-end" style={{ width: stageWidth, height: stageHeight }}>
-        <Animated.View entering={enter.fade()} pointerEvents="none" className="absolute inset-0">
-          <TrophyGlow width={stageWidth} height={stageHeight} />
-        </Animated.View>
         <Sparkles width={stageWidth} height={stageHeight} />
         <Animated.View entering={enter.fade()}>
           <LaurelTrophy width={TROPHY_WIDTH} />

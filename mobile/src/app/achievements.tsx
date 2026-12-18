@@ -44,7 +44,6 @@ import {
   RewardArt,
   Ribbon,
   Sparkles,
-  TrophyGlow,
 } from '@/components/game/ludo-victory-screen';
 import { LoadGate, Panel, PillTabs, RewardPopup, WalletHeader, type ClaimedReward, type PillOption } from '@/components/player/player-ui';
 import { AppText } from '@/components/ui/app-text';
@@ -153,9 +152,6 @@ function Hero() {
   return (
     <View className="items-center">
       <View className="items-center justify-end" style={{ width: stageWidth, height: stageHeight }}>
-        <Animated.View entering={enter.fade()} pointerEvents="none" className="absolute inset-0">
-          <TrophyGlow width={stageWidth} height={stageHeight} />
-        </Animated.View>
         <Sparkles width={stageWidth} height={stageHeight} />
         <Animated.View entering={enter.fade()}>
           <LaurelTrophy />
@@ -434,7 +430,7 @@ function AchievementsBody({ initial }: { initial: AchievementsData }) {
 export default function AchievementsScreen() {
   const state = useLoadable(loadAchievements);
   return (
-    <Screen scroll contentClassName="gap-3 px-4 pt-2 pb-8">
+    <Screen bannerTop={0.08} scroll contentClassName="gap-3 px-4 pt-2 pb-8">
       {state.status !== 'ready' && <WalletHeader />}
       <LoadGate state={state}>{(data) => <AchievementsBody initial={data} />}</LoadGate>
     </Screen>

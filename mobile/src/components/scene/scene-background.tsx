@@ -18,6 +18,19 @@ const DUST = [
   [30, 640, 1.8, 0.5], [372, 700, 1.4, 0.5], [212, 72, 1.2, 0.6], [96, 390, 1, 0.5], [312, 410, 1.1, 0.5],
 ] as const;
 
+/** Light rays fanning down from the top of the arch: how far each ray's foot sits from the centre line. */
+const ARCH_RAYS = [-110, -66, -24, 24, 66, 110] as const;
+/** Four-point sparkles inside the arch: [x, y, size, opacity]. */
+const ARCH_SPARKLES = [
+  [146, 168, 6, 0.85], [262, 150, 5, 0.75], [116, 268, 4, 0.6], [290, 250, 5, 0.65], [232, 214, 3.5, 0.55], [168, 236, 3, 0.5],
+] as const;
+
+/** A four-point star centred on (x, y). */
+function sparklePath(x: number, y: number, size: number): string {
+  const w = size * 0.22;
+  return `M${x} ${y - size} L${x + w} ${y - w} L${x + size} ${y} L${x + w} ${y + w} L${x} ${y + size} L${x - w} ${y + w} L${x - size} ${y} L${x - w} ${y - w} Z`;
+}
+
 /** Big soft light orbs (bokeh): [x, y, radius]. */
 const BOKEH = [
   [70, 250, 26], [336, 280, 22], [120, 600, 30], [300, 640, 34], [210, 360, 18],
@@ -143,18 +156,18 @@ export function CornerDrapes() {
 export interface SceneBackgroundProps {
   /** Top of the hanging banners as a fraction of the screen height; omit to hide them. */
   bannerTop?: number;
-  /** Skips the arch, pillars and tiled floor, leaving the sky, a soft central glow and the gold dust. */
+  /** Skips the arch, pillars and tiled floor, leaving the sky and the gold dust. */
   plain?: boolean;
 }
 
 export function SceneBackground({ bannerTop, plain = false }: SceneBackgroundProps) {
   const [
-    glow, light, mid, night, deep,
+    light, mid, night, deep,
     pillarLight, pillar, pillarDark,
     goldPale, goldLight, gold, goldDark, goldDeep,
     burgundyLight, burgundy, burgundyDark, black,
   ] = useThemeColors([
-    '--color-night-glow', '--color-night-light', '--color-night-mid', '--color-night', '--color-night-deep',
+    '--color-night-light', '--color-night-mid', '--color-night', '--color-night-deep',
     '--color-pillar-light', '--color-pillar', '--color-pillar-dark',
     '--color-gold-pale', '--color-gold-light', '--color-gold', '--color-gold-dark', '--color-gold-deep',
     '--color-burgundy-light', '--color-burgundy', '--color-burgundy-dark', '--color-black',
@@ -173,11 +186,10 @@ export function SceneBackground({ bannerTop, plain = false }: SceneBackgroundPro
             <Stop offset="0.72" stopColor={night} />
             <Stop offset="1" stopColor={deep} />
           </LinearGradient>
-          <RadialGradient id="palace-arch-glow" cx="50%" cy="38%" r="60%">
-            <Stop offset="0" stopColor={goldLight} stopOpacity={0.42} />
-            <Stop offset="0.35" stopColor={gold} stopOpacity={0.16} />
-            <Stop offset="1" stopColor={glow} stopOpacity={0} />
-          </RadialGradient>
+          <LinearGradient id="palace-ray" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={goldPale} stopOpacity={0.2} />
+            <Stop offset="1" stopColor={goldLight} stopOpacity={0} />
+          </LinearGradient>
           <RadialGradient id="palace-floor-glow" cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor={gold} stopOpacity={0.3} />
             <Stop offset="1" stopColor={gold} stopOpacity={0} />
@@ -213,21 +225,18 @@ export function SceneBackground({ bannerTop, plain = false }: SceneBackgroundPro
 
         <Rect width={VIEW_WIDTH} height={VIEW_HEIGHT} fill="url(#palace-sky)" />
 
-        {plain ? (
-          <>
-            <Ellipse cx={200} cy={300} rx={260} ry={320} fill="url(#palace-arch-glow)" />
-            {/* Warm light behind the header art. */}
-            <Ellipse cx={200} cy={150} rx={230} ry={170} fill="url(#palace-floor-glow)" />
-          </>
-        ) : (
+        {plain ? null : (
           <>
             <Path d="M-60 640 V300 C-60 220 -20 180 30 180 C60 180 84 210 84 250 V640 Z" fill={pillarDark} opacity={0.75} />
             <Path d="M460 640 V300 C460 220 420 180 370 180 C340 180 316 210 316 250 V640 Z" fill={pillarDark} opacity={0.75} />
 
             <Path d={`${archPath} Z`} fill={pillarDark} />
-            <Path d={`${archPath} Z`} fill="url(#palace-arch-glow)" />
-            {[-150, -90, -35, 35, 90, 150].map((dx) => (
-              <Polygon key={dx} points={`200,96 ${200 + dx - 10},640 ${200 + dx + 10},640`} fill={goldLight} opacity={0.035} />
+            {/* Shine, not a gold fill: thin rays from the top of the arch that fade out, and a few sparkles. */}
+            {ARCH_RAYS.map((dx) => (
+              <Polygon key={dx} points={`200,98 ${200 + dx - 9},420 ${200 + dx + 9},420`} fill="url(#palace-ray)" />
+            ))}
+            {ARCH_SPARKLES.map(([x, y, size, opacity]) => (
+              <Path key={`s-${x}-${y}`} d={sparklePath(x, y, size)} fill={goldPale} opacity={opacity} />
             ))}
             <Path d={archPath} fill="none" stroke={goldDeep} strokeWidth={9} />
             <Path d={archPath} fill="none" stroke={goldDark} strokeWidth={4} />
